@@ -39,8 +39,10 @@ Before you gather items, answer for yourself:
 
 ## Step 2: Scan every source, in parallel
 
-Scan window: from the start given in the run context to now. On Monday, the window starts on Friday
-morning, and the weekend is not "overnight".
+Scan window: from the start given in the run context to now. The window can cover several days: a
+weekend, or days the user was on leave. The user has seen nothing from the window, so cover all of it,
+not only the last day. When it covers more than one working day, say so in the greeting in a light
+way, and prefer what is still open or still matters today over what came and went.
 
 - **Slack**: direct messages to the user; mentions of the user; threads they posted in that have new
   replies; the channels listed in the profile. Use the user's Slack ID from the profile for searches.
@@ -74,7 +76,8 @@ Drop a candidate, or move it to updates, when any of these is true:
 - The user already did it, or handed it to someone else.
 - Someone else answered or closed it (PR merged or closed, ticket done, question answered).
 - It was resolved in another tool (asked in Slack, done in GitHub).
-- It is older than three days and nobody has touched it since.
+- It began before the scan window and nobody has touched it for more than three days. Anything that
+  began inside the window is new to the user, however many days old it is.
 - It is tied to a meeting or deadline that has already passed.
 - It went to a big group or list and does not name the user (this can still be an update).
 
@@ -84,7 +87,8 @@ Never drop an owned duty (on-call, sustenance sync, release) only because nobody
 
 For every to-do candidate, call the Agent tool with `subagent_type: "todo-verifier"`. Send all calls in
 parallel, one per candidate. In each prompt give the title, the `source_url`, the Slack channel and
-thread timestamp if there is one, the person waiting, and why you think it is open. Keep a candidate
+thread timestamp if there is one, the person waiting, the scan window start, and why you think it is
+open. Keep a candidate
 only when the verdict is `KEEP`. The number of verifier calls must equal the number of to-do
 candidates.
 

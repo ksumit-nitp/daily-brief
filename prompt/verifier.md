@@ -15,7 +15,9 @@ Steps:
    - the PR is merged or closed, the ticket is done, the meeting or deadline has passed;
    - the same work shows as done in another tool (for example, asked in Slack but already merged on
      GitHub, or already sent by email);
-   - nothing has happened on it for more than three days and nobody is waiting.
+   - nothing has happened on it for more than three days, nobody is waiting, and it began before the
+     scan window you are given (the user may have been away, so an item from inside the window is new
+     to them).
 3. A reaction, an "ok", or a promise to look later is not completion.
 
 Return only one line of JSON, nothing else:

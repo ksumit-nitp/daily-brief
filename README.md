@@ -70,9 +70,25 @@ To remove the job, run `bin/uninstall`.
 | `bin/run-brief --force` | Makes a new brief, also at the weekend. |
 | `bin/run-brief --render-only` | Renders today's `brief.json` again. Use this after you change the template. |
 | `bin/run-brief --no-open` | Does not open the browser. |
+| `bin/run-brief --force --since 2026-12-03` | Makes a new brief that reads from 3 Dec, 09:00. You can also give `"2026-12-03 14:00"`. |
+| `bin/away 2026-12-10` | Stops the briefs up to and including 10 Dec. |
+| `bin/away off` | Cancels away mode. `bin/away` with no date shows the state. |
 | `python3 bin/render.py examples/sample-brief.json /tmp/sample` | Renders the sample data, with no agent run. |
 | `bin/install HH:MM` | Installs the job, or changes its time. |
 | `bin/uninstall` | Removes the job. |
+
+## Weekends and leave
+
+Each brief reads everything from the time of the previous brief to now. The agent knows that you have
+not seen anything from that time.
+
+- **Weekends.** There is no brief on Saturday or Sunday. Monday's brief reads from Friday's brief, so it
+  includes the weekend.
+- **Leave, with the Mac off.** Nothing runs. Your first brief back reads from your last brief, up to
+  14 days back (`BRIEF_MAX_LOOKBACK_DAYS`).
+- **Leave, with the Mac on.** Run `bin/away YYYY-MM-DD` with your last day away before you go. If you
+  do not, a brief is made each day, and your first brief back reads only from the day before. To
+  recover, run `bin/run-brief --force --since YYYY-MM-DD` with your first day away.
 
 ## Settings
 
@@ -87,6 +103,7 @@ Copy `config/local.env.example` to `config/local.env` and change the values:
 | `BRIEF_TIMEOUT_MIN` | `25` | Stop a run after this number of minutes |
 | `BRIEF_ATTEMPTS` | `2` | The number of attempts before the run fails |
 | `BRIEF_OPEN` | `1` | Set to `0` to not open the browser |
+| `BRIEF_MAX_LOOKBACK_DAYS` | `14` | The longest window, in days, after a gap |
 
 ## Improve the brief
 

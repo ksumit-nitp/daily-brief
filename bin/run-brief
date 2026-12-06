@@ -1,6 +1,6 @@
 #!/bin/bash
 # Make today's brief: run the agent, render the page, open it.
-# Usage: run-brief [--force] [--no-open] [--render-only]
+# Usage: run-brief [--force] [--no-open] [--render-only] [--since "YYYY-MM-DD[ HH:MM]"]
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -13,17 +13,31 @@ EFFORT="${BRIEF_EFFORT:-medium}"
 TIMEOUT_MIN="${BRIEF_TIMEOUT_MIN:-25}"
 ATTEMPTS="${BRIEF_ATTEMPTS:-2}"
 OPEN_PAGE="${BRIEF_OPEN:-1}"
+MAX_LOOKBACK_DAYS="${BRIEF_MAX_LOOKBACK_DAYS:-14}"
+
+usage() { echo 'usage: run-brief [--force] [--no-open] [--render-only] [--since "YYYY-MM-DD[ HH:MM]"]' >&2; exit 2; }
 
 FORCE=0
 RENDER_ONLY=0
-for arg in "$@"; do
-  case "$arg" in
+SINCE_ARG=""
+while [ $# -gt 0 ]; do
+  case "$1" in
     --force) FORCE=1 ;;
     --no-open) OPEN_PAGE=0 ;;
     --render-only) RENDER_ONLY=1 ;;
-    *) echo "usage: run-brief [--force] [--no-open] [--render-only]" >&2; exit 2 ;;
+    --since) [ $# -ge 2 ] || usage; SINCE_ARG="$2"; shift ;;
+    *) usage ;;
   esac
+  shift
 done
+
+if [ -n "$SINCE_ARG" ]; then
+  [[ "$SINCE_ARG" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] && SINCE_ARG="$SINCE_ARG 09:00"
+  if ! date -j -f '%Y-%m-%d %H:%M' "$SINCE_ARG" '+%s' >/dev/null 2>&1; then
+    echo "--since must be YYYY-MM-DD or 'YYYY-MM-DD HH:MM'" >&2
+    exit 2
+  fi
+fi
 
 DAY="$(date +%F)"
 OUT="$ROOT/out/$DAY"
@@ -55,6 +69,16 @@ if [ "$FORCE" = 0 ] && [ "$(date +%u)" -gt 5 ]; then
   exit 0
 fi
 
+AWAY_FILE="$ROOT/out/.away-until"
+if [ -f "$AWAY_FILE" ]; then
+  AWAY_UNTIL="$(tr -d '[:space:]' <"$AWAY_FILE")"
+  if [ "$FORCE" = 0 ] && [[ ! "$DAY" > "$AWAY_UNTIL" ]]; then
+    log "Away until $AWAY_UNTIL. No brief. Use --force to make one."
+    exit 0
+  fi
+  [[ "$DAY" > "$AWAY_UNTIL" ]] && rm -f "$AWAY_FILE"
+fi
+
 LOCK="$ROOT/out/.lock"
 if ! mkdir "$LOCK" 2>/dev/null; then
   log "Another run holds $LOCK. Stopping."
@@ -63,10 +87,14 @@ fi
 trap 'rmdir "$LOCK" 2>/dev/null' EXIT
 
 PREV="$(ls -1 "$ROOT"/out/20??-??-??/brief.json 2>/dev/null | grep -v "/$DAY/" | tail -1 || true)"
-if [ -n "$PREV" ] && [ "$(( ($(date +%s) - $(stat -f %m "$PREV")) / 86400 ))" -le 4 ]; then
+if [ -n "$PREV" ] && [ "$(( ($(date +%s) - $(stat -f %m "$PREV")) / 86400 ))" -gt "$MAX_LOOKBACK_DAYS" ]; then
+  PREV=""
+fi
+if [ -n "$SINCE_ARG" ]; then
+  SINCE="$SINCE_ARG $(date +%Z)"
+elif [ -n "$PREV" ]; then
   SINCE="$(date -r "$(stat -f %m "$PREV")" '+%Y-%m-%d %H:%M %Z')"
 else
-  PREV=""
   BACK=1
   [ "$(date +%u)" = 1 ] && BACK=3
   SINCE="$(date -v-"${BACK}"d '+%Y-%m-%d') 09:00 $(date +%Z)"
