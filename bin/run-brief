@@ -1,0 +1,155 @@
+#!/bin/bash
+# Make today's brief: run the agent, render the page, open it.
+# Usage: run-brief [--force] [--no-open] [--render-only]
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+[ -f "$ROOT/config/local.env" ] && . "$ROOT/config/local.env"
+
+MODEL="${BRIEF_MODEL:-opus}"
+FALLBACK_MODEL="${BRIEF_FALLBACK_MODEL:-sonnet}"
+VERIFIER_MODEL="${BRIEF_VERIFIER_MODEL:-sonnet}"
+EFFORT="${BRIEF_EFFORT:-medium}"
+TIMEOUT_MIN="${BRIEF_TIMEOUT_MIN:-25}"
+ATTEMPTS="${BRIEF_ATTEMPTS:-2}"
+OPEN_PAGE="${BRIEF_OPEN:-1}"
+
+FORCE=0
+RENDER_ONLY=0
+for arg in "$@"; do
+  case "$arg" in
+    --force) FORCE=1 ;;
+    --no-open) OPEN_PAGE=0 ;;
+    --render-only) RENDER_ONLY=1 ;;
+    *) echo "usage: run-brief [--force] [--no-open] [--render-only]" >&2; exit 2 ;;
+  esac
+done
+
+DAY="$(date +%F)"
+OUT="$ROOT/out/$DAY"
+mkdir -p "$OUT"
+LOG="$OUT/run.log"
+
+log() { printf '%s %s\n' "$(date '+%H:%M:%S')" "$*" | tee -a "$LOG" >&2; }
+notify() { osascript -e "display notification \"$1\" with title \"Daily brief\"" >/dev/null 2>&1 || true; }
+open_page() { [ "$OPEN_PAGE" = 1 ] && open "$OUT/index.html"; return 0; }
+
+render() {
+  python3 "$ROOT/bin/render.py" "$OUT/brief.json" "$OUT" --run "$OUT/run.json" --day "$DAY" >>"$LOG" 2>&1 \
+    && ln -sfn "$OUT" "$ROOT/out/latest"
+}
+
+if [ "$RENDER_ONLY" = 1 ]; then
+  render && open_page
+  exit $?
+fi
+
+if [ "$FORCE" = 0 ] && [ -f "$OUT/index.html" ]; then
+  log "Today's brief exists. Opening it."
+  open_page
+  exit 0
+fi
+
+if [ "$FORCE" = 0 ] && [ "$(date +%u)" -gt 5 ]; then
+  log "Weekend. No brief. Use --force to make one."
+  exit 0
+fi
+
+LOCK="$ROOT/out/.lock"
+if ! mkdir "$LOCK" 2>/dev/null; then
+  log "Another run holds $LOCK. Stopping."
+  exit 1
+fi
+trap 'rmdir "$LOCK" 2>/dev/null' EXIT
+
+PREV="$(ls -1 "$ROOT"/out/20??-??-??/brief.json 2>/dev/null | grep -v "/$DAY/" | tail -1 || true)"
+if [ -n "$PREV" ] && [ "$(( ($(date +%s) - $(stat -f %m "$PREV")) / 86400 ))" -le 4 ]; then
+  SINCE="$(date -r "$(stat -f %m "$PREV")" '+%Y-%m-%d %H:%M %Z')"
+else
+  PREV=""
+  BACK=1
+  [ "$(date +%u)" = 1 ] && BACK=3
+  SINCE="$(date -v-"${BACK}"d '+%Y-%m-%d') 09:00 $(date +%Z)"
+fi
+
+{
+  cat "$ROOT/prompt/brief.md"
+  printf '\n\n# Profile\n\n'
+  if [ -f "$ROOT/config/profile.md" ]; then cat "$ROOT/config/profile.md"; else cat "$ROOT/config/profile.example.md"; fi
+  printf '\n\n# Run context\n\n'
+  printf -- '- Now: %s (%s)\n' "$(date '+%A %Y-%m-%d %H:%M %Z')" "$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
+  printf -- '- Scan window starts: %s\n' "$SINCE"
+  if [ -n "$PREV" ]; then printf -- '- Previous brief: %s\n' "$PREV"; else printf -- '- Previous brief: none\n'; fi
+} >"$OUT/prompt.md"
+
+python3 - "$ROOT/prompt/verifier.md" "$VERIFIER_MODEL" >"$OUT/agents.json" <<'PY'
+import json, sys
+prompt = open(sys.argv[1], encoding="utf-8").read()
+print(json.dumps({"todo-verifier": {
+    "description": "Checks one daily-brief to-do candidate against its newest activity and returns KEEP or DROP as JSON.",
+    "prompt": prompt,
+    "model": sys.argv[2],
+}}))
+PY
+
+DENY=()
+while IFS= read -r line; do
+  line="${line%%#*}"
+  line="$(printf '%s' "$line" | tr -d '[:space:]')"
+  [ -n "$line" ] && DENY+=("$line")
+done <"$ROOT/config/deny-tools.txt"
+
+extract() {
+  python3 - "$OUT/run.json" "$OUT/brief.json" <<'PY'
+import json, sys
+run = json.load(open(sys.argv[1], encoding="utf-8"))
+brief = run.get("structured_output")
+if run.get("is_error") or not isinstance(brief, dict):
+    sys.stderr.write("no brief in result: {}\n".format(str(run.get("result"))[:500]))
+    sys.exit(1)
+json.dump(brief, open(sys.argv[2], "w", encoding="utf-8"), indent=2, ensure_ascii=False)
+denied = [d.get("tool_name") for d in run.get("permission_denials") or []]
+if denied:
+    sys.stderr.write("tools denied during run: {}\n".format(", ".join(sorted(set(denied)))))
+PY
+}
+
+cd "$ROOT" || exit 1
+ok=0
+for attempt in $(seq 1 "$ATTEMPTS"); do
+  log "Attempt $attempt: model=$MODEL effort=$EFFORT window from $SINCE"
+  # macOS has no timeout(1); perl's alarm kills claude if it runs too long.
+  perl -e 'alarm shift; exec @ARGV or die "exec failed: $!"' "$((TIMEOUT_MIN * 60))" \
+    claude -p \
+      --model "$MODEL" --fallback-model "$FALLBACK_MODEL" --effort "$EFFORT" \
+      --permission-mode auto \
+      --tools "Read,Grep,Glob,Bash,Agent,ToolSearch" \
+      --disallowedTools "${DENY[@]}" \
+      --agents "$OUT/agents.json" \
+      --json-schema "$(cat "$ROOT/schema/brief.schema.json")" \
+      --output-format json \
+      <"$OUT/prompt.md" >"$OUT/run.json" 2>>"$LOG"
+  status=$?
+  if [ "$status" = 0 ] && extract 2>>"$LOG"; then
+    ok=1
+    break
+  fi
+  log "Attempt $attempt failed (exit $status)."
+  [ "$attempt" -lt "$ATTEMPTS" ] && sleep 120
+done
+
+if [ "$ok" != 1 ]; then
+  log "No brief today. See $LOG"
+  notify "The brief failed. See out/$DAY/run.log"
+  exit 1
+fi
+
+if render; then
+  log "Brief ready: $OUT/index.html"
+  notify "Your brief is ready."
+  open_page
+else
+  log "Render failed. See $LOG"
+  notify "The brief could not be rendered. See out/$DAY/run.log"
+  exit 1
+fi

@@ -1,0 +1,214 @@
+{
+  "source": "Art Institute of Chicago open access (public domain, CC0). https://www.artic.edu/open-access",
+  "iiif": "https://www.artic.edu/iiif/2/{image_id}/full/1686,/0/default.jpg",
+  "paintings": [
+    {
+      "aic_id": 90048,
+      "title": "Distant View of Niagara Falls",
+      "artist": "Thomas Cole",
+      "date": "1830",
+      "medium": "Oil on wood panel",
+      "image_id": "18092196-50ae-3ff1-9205-1b3110e966c3"
+    },
+    {
+      "aic_id": 64715,
+      "title": "After a Summer Shower",
+      "artist": "George Inness",
+      "date": "1894",
+      "medium": "Oil on canvas",
+      "image_id": "a9546ba5-6191-4e04-e209-d22a10e7d0d7"
+    },
+    {
+      "aic_id": 152747,
+      "title": "York Harbor, Coast of Maine",
+      "artist": "Martin Johnson Heade",
+      "date": "1877",
+      "medium": "Oil on canvas",
+      "image_id": "3192ae4d-ffca-fe91-af12-2ca681f43e13"
+    },
+    {
+      "aic_id": 71971,
+      "title": "Mist Rising at Sunset in the Catskills",
+      "artist": "Sanford Robinson Gifford",
+      "date": "c. 1861",
+      "medium": "Oil on canvas",
+      "image_id": "30491751-fb43-fc27-51fe-d068be7b6568"
+    },
+    {
+      "aic_id": 43145,
+      "title": "View of Delphi with a Procession",
+      "artist": "Claude Lorrain",
+      "date": "1673",
+      "medium": "Oil on canvas",
+      "image_id": "2e7e28aa-a77b-c7f8-852b-708c1171f928"
+    },
+    {
+      "aic_id": 100489,
+      "title": "The Coast of Labrador",
+      "artist": "William Bradford",
+      "date": "1866",
+      "medium": "Oil on canvas",
+      "image_id": "4c5abec2-d94f-9afa-b689-de4dc93791f2"
+    },
+    {
+      "aic_id": 877,
+      "title": "Landscape",
+      "artist": "Jean Baptiste Camille Corot",
+      "date": "1865/70",
+      "medium": "Oil on canvas",
+      "image_id": "1501b057-0441-f1fa-e949-298b06ec6270"
+    },
+    {
+      "aic_id": 68792,
+      "title": "A Marine",
+      "artist": "George Inness",
+      "date": "c. 1874–75",
+      "medium": "Oil on canvas",
+      "image_id": "3d2d0842-312e-8d48-708b-d6adde0777bf"
+    },
+    {
+      "aic_id": 109228,
+      "title": "Near Newport",
+      "artist": "John Frederick Kensett",
+      "date": "1869",
+      "medium": "Oil on canvas",
+      "image_id": "50f98ea2-ea74-d991-b2fc-ddbc616283bd"
+    },
+    {
+      "aic_id": 105462,
+      "title": "The Little Pond, Appledore",
+      "artist": "Childe Hassam",
+      "date": "1890",
+      "medium": "Oil on canvas",
+      "image_id": "b4ee4891-5d7b-11ad-93df-2b64e34de991"
+    },
+    {
+      "aic_id": 76571,
+      "title": "View of Cotopaxi",
+      "artist": "Frederic Edwin Church",
+      "date": "1857",
+      "medium": "Oil on canvas",
+      "image_id": "33fc29fc-097b-576b-c9e6-c3352d9d3f15"
+    },
+    {
+      "aic_id": 97292,
+      "title": "Spring in France",
+      "artist": "Robert William Vonnoh",
+      "date": "1890",
+      "medium": "Oil on canvas",
+      "image_id": "0787ea3c-9c03-65a2-adeb-5f5343794324"
+    },
+    {
+      "aic_id": 72398,
+      "title": "Cows in a Pond at Sunset",
+      "artist": "Sanford Robinson Gifford",
+      "date": "1860",
+      "medium": "Oil on canvas",
+      "image_id": "ea5875fc-48ab-037d-3eec-86ccf6e9be60"
+    },
+    {
+      "aic_id": 121377,
+      "title": "Boats at Rest",
+      "artist": "Arthur Wesley Dow",
+      "date": "c. 1895",
+      "medium": "Oil on canvas",
+      "image_id": "56a4af78-1d23-3e2a-6119-8aa47e0cf285"
+    },
+    {
+      "aic_id": 183293,
+      "title": "Solitude",
+      "artist": "Joshua Shaw",
+      "date": "1818",
+      "medium": "Oil on canvas",
+      "image_id": "63e18e3e-35a6-699c-a824-d75228c2f1fa"
+    },
+    {
+      "aic_id": 27163,
+      "title": "Niagara Falls in Winter",
+      "artist": "Jasper Francis Cropsey",
+      "date": "1868",
+      "medium": "Oil on canvas",
+      "image_id": "42924282-d483-cd95-e676-52aee4bc4164"
+    },
+    {
+      "aic_id": 39691,
+      "title": "Nantasket Beach",
+      "artist": "Emil Carlsen",
+      "date": "1876",
+      "medium": "Oil on canvas",
+      "image_id": "e420a236-8068-a82f-04b2-36fe3d2c7a3d"
+    },
+    {
+      "aic_id": 40549,
+      "title": "The Valley of Arconville",
+      "artist": "Theodore Robinson",
+      "date": "c. 1887",
+      "medium": "Oil on canvas",
+      "image_id": "a9771181-0ff7-d85a-9ec5-d43f97426531"
+    },
+    {
+      "aic_id": 68388,
+      "title": "Catskill Mountains",
+      "artist": "George Inness",
+      "date": "1870",
+      "medium": "Oil on canvas",
+      "image_id": "842d212c-c755-f372-d73f-7d0581051c46"
+    },
+    {
+      "aic_id": 5848,
+      "title": "Landscape with Saint John on Patmos",
+      "artist": "Nicolas Poussin",
+      "date": "1640",
+      "medium": "Oil on canvas",
+      "image_id": "aa870b0d-5a1b-660a-6dc6-56c12109cf6e"
+    },
+    {
+      "aic_id": 64724,
+      "title": "The Home of the Heron",
+      "artist": "George Inness",
+      "date": "1893",
+      "medium": "Oil on canvas",
+      "image_id": "0f2d999d-0173-2935-a6d0-0175bb97b2a9"
+    },
+    {
+      "aic_id": 185185,
+      "title": "Coming Squall (Nahant Beach with a Summer Shower)",
+      "artist": "Thomas Doughty",
+      "date": "1835",
+      "medium": "Oil on canvas mounted on cradled panel",
+      "image_id": "28a7765b-fc38-1a56-87dd-cbcdb647fcdb"
+    },
+    {
+      "aic_id": 44017,
+      "title": "Landscape at Chailly",
+      "artist": "Frédéric Bazille",
+      "date": "1865",
+      "medium": "Oil on canvas",
+      "image_id": "c4648834-49dd-3589-6ac3-66d41fd574ef"
+    },
+    {
+      "aic_id": 30701,
+      "title": "The Old Mill",
+      "artist": "George Inness",
+      "date": "1849",
+      "medium": "Oil on canvas",
+      "image_id": "9c2e39ad-fc3f-356e-cd98-db0038cfe8da"
+    },
+    {
+      "aic_id": 14309,
+      "title": "Coast Scene, Bathers",
+      "artist": "James McNeill Whistler",
+      "date": "1884–85",
+      "medium": "Oil on panel",
+      "image_id": "5888c23a-635f-396a-117b-2223032c0201"
+    },
+    {
+      "aic_id": 27992,
+      "title": "A Sunday on La Grande Jatte — 1884",
+      "artist": "Georges Seurat",
+      "date": "1884–86, border added 1888–89",
+      "medium": "Oil on canvas",
+      "image_id": "2d484387-2509-5e8e-2c43-22f9981972eb"
+    }
+  ]
+}

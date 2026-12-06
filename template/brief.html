@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>$page_title</title>
+<style>$css</style>
+</head>
+<body data-day="$day_iso">
+<main class="page">
+  <header class="masthead">
+    <span>$date_line</span>
+    <span>Prepared $time_line</span>
+  </header>
+
+  <figure class="hero $hero_class">
+    $hero_img
+    <figcaption class="hero-title"><span class="the">The</span> $weekday Brief</figcaption>
+  </figure>
+  <div class="caption">
+    <p class="greeting">$greeting</p>
+    <p class="painting-credit">$credit</p>
+  </div>
+
+  $push
+  $todos
+  $updates
+  $day
+  $ahead
+  $footer
+</main>
+<script>$js</script>
+</body>
+</html>

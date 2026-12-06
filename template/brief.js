@@ -1,0 +1,74 @@
+(function () {
+  var day = document.body.getAttribute("data-day");
+
+  function storageKey(key) {
+    return "daily-brief:" + day + ":" + key;
+  }
+
+  function syncAllDone() {
+    var todos = document.querySelectorAll(".todo");
+    var message = document.querySelector(".all-done");
+    if (!message || !todos.length) return;
+    var open = Array.prototype.some.call(todos, function (todo) {
+      return !todo.classList.contains("done");
+    });
+    message.hidden = open;
+  }
+
+  document.querySelectorAll(".todo").forEach(function (todo) {
+    var key = storageKey(todo.getAttribute("data-key"));
+    var box = todo.querySelector("input[type=checkbox]");
+    if (localStorage.getItem(key) === "1") {
+      box.checked = true;
+      todo.classList.add("done");
+    }
+    box.addEventListener("change", function () {
+      todo.classList.toggle("done", box.checked);
+      if (box.checked) localStorage.setItem(key, "1");
+      else localStorage.removeItem(key);
+      syncAllDone();
+    });
+  });
+  syncAllDone();
+
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text);
+    }
+    var area = document.createElement("textarea");
+    area.value = text;
+    area.style.position = "fixed";
+    area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.select();
+    document.execCommand("copy");
+    document.body.removeChild(area);
+    return Promise.resolve();
+  }
+
+  document.querySelectorAll(".copy").forEach(function (button) {
+    button.addEventListener("click", function () {
+      copyText(button.getAttribute("data-prompt")).then(function () {
+        var label = button.textContent;
+        button.textContent = "Copied";
+        setTimeout(function () { button.textContent = label; }, 1500);
+      });
+    });
+  });
+
+  function markEvents() {
+    var now = new Date();
+    var pad = function (n) { return (n < 10 ? "0" : "") + n; };
+    var today = now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate());
+    if (today !== day) return;
+    var hhmm = pad(now.getHours()) + ":" + pad(now.getMinutes());
+    document.querySelectorAll(".event").forEach(function (event) {
+      var start = event.getAttribute("data-start");
+      var end = event.getAttribute("data-end");
+      event.classList.toggle("past", end <= hhmm);
+      event.classList.toggle("now", start <= hhmm && hhmm < end);
+    });
+  }
+  markEvents();
+  setInterval(markEvents, 60000);
+})();

@@ -1,0 +1,71 @@
+{
+  "greeting": "Two meetings and a long open afternoon. The calendar is being kind to you today.",
+  "push_forward": {
+    "label": "Checkout",
+    "title": "Draft the rollback section of the checkout migration plan",
+    "body": "Asha asked on Friday for a rollback plan before Thursday's go or no-go. The doc has the rollout steps but the rollback section is still empty, and two threads already list the failure cases to cover.",
+    "source_url": "https://docs.example.com/checkout-migration",
+    "source_name": "Google Drive",
+    "cta_label": "Draft the rollback plan",
+    "cta_prompt": "Draft the rollback section of the checkout migration plan for Asha's go or no-go review, covering the failure cases raised by Ravi and Meera."
+  },
+  "todos": [
+    {
+      "label": "Search service",
+      "emphasis": true,
+      "title": "Promote the search canary past 10%",
+      "body": "The deploy bot paused at 10% at 9:05 AM and analysis passed in every zone. It is waiting on you to continue.",
+      "source_url": "https://chat.example.com/archives/C1/p1",
+      "source_name": "Slack"
+    },
+    {
+      "label": "Payments",
+      "title": "Review Ravi's retry change in payments-worker",
+      "body": "Ravi asked for your review yesterday evening. Checks are green and it blocks his release tomorrow.",
+      "source_url": "https://github.com/example/payments-worker/pull/42",
+      "source_name": "GitHub"
+    },
+    {
+      "label": "Audit",
+      "title": "Answer Meera's access review for the billing database",
+      "body": "Three grants need a business reason from you. Her deadline is end of day today.",
+      "source_url": "https://mail.example.com/thread/123",
+      "source_name": "Gmail",
+      "cta_label": "Draft the answers",
+      "cta_prompt": "Draft my answers to Meera's access review for the billing database grants, and mark any reason I cannot confirm."
+    }
+  ],
+  "updates": [
+    {
+      "label": "Platform",
+      "title": "Platform moved the Kafka upgrade to next Tuesday",
+      "body": "The window moved because of the sale traffic. Your consumers need no change, but expect a short lag spike.",
+      "source_url": "https://chat.example.com/archives/C2/p2",
+      "source_name": "Slack"
+    },
+    {
+      "label": "Reliability",
+      "title": "Cause found for last week's latency dips",
+      "body": "A nightly export job saturates the shared Redis. A rate limit is proposed, but nobody owns the fix yet.",
+      "source_url": "https://notes.example.com/rca-latency",
+      "source_name": "Notion"
+    }
+  ],
+  "day": {
+    "calendar_connected": true,
+    "events": [
+      { "start": "10:30", "end": "11:00", "title": "Team daily sync", "note": "Bring the canary status." },
+      { "start": "11:30", "end": "12:00", "title": "Checkout migration review", "note": "" },
+      { "start": "14:30", "end": "15:00", "title": "Lunch", "note": "" }
+    ]
+  },
+  "looking_ahead": "Tomorrow looks light: one review in the morning and nothing after lunch. Good day to land the migration doc.",
+  "sources": [
+    { "name": "Slack", "url": "https://app.slack.com/client" },
+    { "name": "GitHub", "url": "https://github.com/notifications" },
+    { "name": "Gmail", "url": "https://mail.google.com/mail/u/0/#inbox" },
+    { "name": "Notion", "url": "https://www.notion.so" }
+  ],
+  "items_read": 184,
+  "gaps": []
+}

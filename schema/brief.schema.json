@@ -1,0 +1,92 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["greeting", "todos", "updates", "day", "looking_ahead", "sources", "items_read"],
+  "properties": {
+    "greeting": {
+      "type": "string",
+      "description": "One or two warm, playful sentences about the shape of the day. No specific items."
+    },
+    "push_forward": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["label", "title", "body", "source_url", "source_name", "cta_label", "cta_prompt"],
+      "properties": {
+        "label": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "source_url": { "type": "string", "pattern": "^https://" },
+        "source_name": { "type": "string" },
+        "cta_label": { "type": "string", "maxLength": 28 },
+        "cta_prompt": { "type": "string" }
+      }
+    },
+    "todos": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/item" }
+    },
+    "updates": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/item" }
+    },
+    "day": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["calendar_connected", "events"],
+      "properties": {
+        "calendar_connected": { "type": "boolean" },
+        "events": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["start", "end", "title", "note"],
+            "properties": {
+              "start": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" },
+              "end": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" },
+              "title": { "type": "string" },
+              "note": { "type": "string" },
+              "url": { "type": "string", "pattern": "^https://" }
+            }
+          }
+        }
+      }
+    },
+    "looking_ahead": { "type": "string" },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "url"],
+        "properties": {
+          "name": { "type": "string" },
+          "url": { "type": "string", "pattern": "^https://" }
+        }
+      }
+    },
+    "items_read": { "type": "integer", "minimum": 0 },
+    "gaps": {
+      "type": "array",
+      "description": "Sources that failed or were not connected, in plain words.",
+      "items": { "type": "string" }
+    }
+  },
+  "definitions": {
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["label", "title", "body", "source_url", "source_name"],
+      "properties": {
+        "label": { "type": "string" },
+        "emphasis": { "type": "boolean" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "source_url": { "type": "string", "pattern": "^https://" },
+        "source_name": { "type": "string" },
+        "cta_label": { "type": "string", "maxLength": 28 },
+        "cta_prompt": { "type": "string" }
+      }
+    }
+  }
+}

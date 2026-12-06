@@ -1,0 +1,10 @@
+#!/bin/bash
+# Remove the weekday launchd job. Generated briefs in out/ stay.
+set -euo pipefail
+
+LABEL="com.$(id -un).daily-brief"
+PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
+
+launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
+rm -f "$PLIST"
+echo "Removed $LABEL."
