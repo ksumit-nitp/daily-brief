@@ -5,7 +5,10 @@ A daily work brief, made by Claude Code on your Mac each weekday morning.
 The brief reads your Slack, Gmail, GitHub, Notion, Google Drive and calendar. It shows:
 
 - **Push your work forward**: one piece of work that Claude can start for you.
-- **Top to-dos**: the things you must do today. Each to-do has a check box.
+- **Top priorities**: your three to five most important streams of work, with their status and next step.
+- **Top to-dos**: six to ten actions where someone waits for you. Each to-do has a check box.
+- **Continue your work**: your own work that is in progress (open PRs, assigned tasks, promised fixes),
+  with a stage (ready, blocked, waiting, in progress, draft) and the next step.
 - **New updates**: news from other people and teams that changes your work.
 - **Your day**: your meetings, with notes.
 - **Looking ahead**: one or two sentences about tomorrow.

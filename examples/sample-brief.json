@@ -9,6 +9,27 @@
     "cta_label": "Draft the rollback plan",
     "cta_prompt": "Draft the rollback section of the checkout migration plan for Asha's go or no-go review, covering the failure cases raised by Ravi and Meera."
   },
+  "priorities": [
+    {
+      "title": "Checkout migration: go or no-go on Thursday",
+      "status": "Rollout steps are written and tested in staging; the rollback plan is missing.",
+      "next_step": "Write the rollback section and share it with Asha by Wednesday.",
+      "source_url": "https://docs.example.com/checkout-migration",
+      "source_name": "Google Drive"
+    },
+    {
+      "title": "Search service: move ranking to the new index",
+      "status": "Canary at 10% in all zones with no regressions; 3 of 5 shards moved.",
+      "next_step": "Promote the canary, then move shard 4.",
+      "source_url": "https://notes.example.com/search-index",
+      "source_name": "Notion"
+    },
+    {
+      "title": "Payments reliability",
+      "status": "Retry storm fixed; the Redis saturation fix has no owner yet.",
+      "next_step": "Agree an owner for the export-job rate limit at Thursday's review."
+    }
+  ],
   "todos": [
     {
       "label": "Search service",
@@ -35,6 +56,53 @@
       "cta_prompt": "Draft my answers to Meera's access review for the billing database grants, and mark any reason I cannot confirm."
     }
   ],
+  "in_progress": [
+    {
+      "label": "Search service",
+      "title": "Move shard 3 to the new index, search-indexer",
+      "stage": "ready",
+      "state": "Approved, ready to merge",
+      "next_step": "Merge after the canary reaches 25%.",
+      "source_url": "https://github.com/example/search-indexer/pull/88",
+      "source_name": "GitHub"
+    },
+    {
+      "label": "Checkout",
+      "title": "Feature flag for the new checkout flow, web-app",
+      "stage": "blocked",
+      "state": "2 checks failing",
+      "next_step": "Fix the snapshot tests that broke after the rebase.",
+      "source_url": "https://github.com/example/web-app/pull/310",
+      "source_name": "GitHub"
+    },
+    {
+      "label": "Payments",
+      "title": "Alert on retry rate, payments-worker",
+      "stage": "waiting",
+      "state": "Waiting on review from Ravi",
+      "next_step": "Nudge Ravi; he asked for it on Friday.",
+      "source_url": "https://github.com/example/payments-worker/pull/45",
+      "source_name": "GitHub"
+    },
+    {
+      "label": "Search service",
+      "title": "Write the shard migration runbook",
+      "stage": "in_progress",
+      "state": "Half written",
+      "next_step": "Add the rollback steps for shards 4 and 5.",
+      "source_url": "https://notes.example.com/shard-runbook",
+      "source_name": "Notion"
+    },
+    {
+      "label": "Platform",
+      "title": "Kafka client upgrade, consumer-lib",
+      "stage": "draft",
+      "state": "Draft PR",
+      "next_step": "Run the load test before you ask for reviews.",
+      "source_url": "https://github.com/example/consumer-lib/pull/12",
+      "source_name": "GitHub"
+    }
+  ],
   "updates": [
     {
       "label": "Platform",
@@ -54,17 +122,44 @@
   "day": {
     "calendar_connected": true,
     "events": [
-      { "start": "10:30", "end": "11:00", "title": "Team daily sync", "note": "Bring the canary status." },
-      { "start": "11:30", "end": "12:00", "title": "Checkout migration review", "note": "" },
-      { "start": "14:30", "end": "15:00", "title": "Lunch", "note": "" }
+      {
+        "start": "10:30",
+        "end": "11:00",
+        "title": "Team daily sync",
+        "note": "Bring the canary status."
+      },
+      {
+        "start": "11:30",
+        "end": "12:00",
+        "title": "Checkout migration review",
+        "note": ""
+      },
+      {
+        "start": "14:30",
+        "end": "15:00",
+        "title": "Lunch",
+        "note": ""
+      }
     ]
   },
   "looking_ahead": "Tomorrow looks light: one review in the morning and nothing after lunch. Good day to land the migration doc.",
   "sources": [
-    { "name": "Slack", "url": "https://app.slack.com/client" },
-    { "name": "GitHub", "url": "https://github.com/notifications" },
-    { "name": "Gmail", "url": "https://mail.google.com/mail/u/0/#inbox" },
-    { "name": "Notion", "url": "https://www.notion.so" }
+    {
+      "name": "Slack",
+      "url": "https://app.slack.com/client"
+    },
+    {
+      "name": "GitHub",
+      "url": "https://github.com/notifications"
+    },
+    {
+      "name": "Gmail",
+      "url": "https://mail.google.com/mail/u/0/#inbox"
+    },
+    {
+      "name": "Notion",
+      "url": "https://www.notion.so"
+    }
   ],
   "items_read": 184,
   "gaps": []

@@ -149,6 +149,43 @@ def render_todos(brief):
     return block("Top to-dos", inner, "todo-block")
 
 
+def render_priorities(brief):
+    items = [p for p in brief.get("priorities") or [] if isinstance(p, dict) and p.get("title")]
+    if not items:
+        return ""
+    rows = []
+    for item in items:
+        src = source_chip(item) if safe_url(item.get("source_url")) else ""
+        rows.append(
+            '<li class="priority"><div class="item-body"><h3>{title}</h3><p>{status}</p>'
+            '<p class="next"><span>Next</span>{next}</p>{meta}</div></li>'.format(
+                title=esc(item["title"]), status=esc(item.get("status")), next=esc(item.get("next_step")),
+                meta='<div class="meta">{}</div>'.format(src) if src else "")
+        )
+    return block("Top priorities", '<ol class="priorities">{}</ol>'.format("".join(rows)), "priority-block")
+
+
+STAGES = {"ready": "Ready", "blocked": "Blocked", "waiting": "Waiting", "in_progress": "In progress", "draft": "Draft"}
+
+
+def render_in_progress(brief):
+    items = usable(brief.get("in_progress"))
+    if not items:
+        return ""
+    rows = []
+    for item in items:
+        stage = item.get("stage") if item.get("stage") in STAGES else "in_progress"
+        state = item.get("state") or STAGES[stage]
+        rows.append(
+            '<li class="wip"><span class="stage" data-stage="{stage}" title="{stage_name}">{state}</span>'
+            '<div class="item-body"><span class="pill">{label}</span><h3>{title}</h3>'
+            '<p class="next"><span>Next</span>{next}</p><div class="meta">{src}</div></div></li>'.format(
+                stage=esc(stage), stage_name=esc(STAGES[stage]), state=esc(state), label=esc(item.get("label")),
+                title=esc(item["title"]), next=esc(item.get("next_step")), src=source_chip(item))
+        )
+    return block("Continue your work", '<ul class="wips">{}</ul>'.format("".join(rows)), "wip-block")
+
+
 def render_updates(brief):
     items = usable(brief.get("updates"))
     if not items:
@@ -266,7 +303,9 @@ def main():
         "greeting": esc(brief.get("greeting")),
         "credit": esc("{}, {}, {}".format(painting["title"], painting["artist"], painting["date"])) if has_painting else "",
         "push": render_push(brief),
+        "priorities": render_priorities(brief),
         "todos": render_todos(brief),
+        "in_progress": render_in_progress(brief),
         "updates": render_updates(brief),
         "day": render_day(brief),
         "ahead": render_ahead(brief),

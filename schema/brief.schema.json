@@ -1,7 +1,7 @@
 {
   "type": "object",
   "additionalProperties": false,
-  "required": ["greeting", "todos", "updates", "day", "looking_ahead", "sources", "items_read"],
+  "required": ["greeting", "priorities", "todos", "in_progress", "updates", "day", "looking_ahead", "sources", "items_read"],
   "properties": {
     "greeting": {
       "type": "string",
@@ -21,9 +21,43 @@
         "cta_prompt": { "type": "string" }
       }
     },
+    "priorities": {
+      "type": "array",
+      "description": "The user's top streams of work right now, most important first.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "status", "next_step"],
+        "properties": {
+          "title": { "type": "string" },
+          "status": { "type": "string" },
+          "next_step": { "type": "string" },
+          "source_url": { "type": "string", "pattern": "^https://" },
+          "source_name": { "type": "string" }
+        }
+      }
+    },
     "todos": {
       "type": "array",
       "items": { "$ref": "#/definitions/item" }
+    },
+    "in_progress": {
+      "type": "array",
+      "description": "Work the user owns that is under way and needs them to continue it.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label", "title", "stage", "state", "next_step", "source_url", "source_name"],
+        "properties": {
+          "label": { "type": "string" },
+          "title": { "type": "string" },
+          "stage": { "type": "string", "enum": ["ready", "blocked", "waiting", "in_progress", "draft"] },
+          "state": { "type": "string", "maxLength": 40 },
+          "next_step": { "type": "string" },
+          "source_url": { "type": "string", "pattern": "^https://" },
+          "source_name": { "type": "string" }
+        }
+      }
     },
     "updates": {
       "type": "array",

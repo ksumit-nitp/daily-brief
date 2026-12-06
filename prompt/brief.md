@@ -33,8 +33,9 @@ unclear, keep reading or leave the item out. An item you could not confirm is wo
 Before you gather items, answer for yourself:
 
 1. Who is this person, and what is their role this week?
-2. What are their top two or three projects right now? Rank them from the evidence (meetings they run,
-   PRs they author, threads they drive), not only from the profile.
+2. What are their top three to five streams of work right now? Rank them from the evidence (meetings
+   they run, PRs they author, threads they drive, tasks assigned to them), not only from the profile.
+   You will show this ranking in `priorities`.
 3. What fixed duties do they own (on-call, release, sustenance sync)? These count even when nobody asks.
 
 ## Step 2: Scan every source, in parallel
@@ -60,7 +61,19 @@ way, and prefer what is still open or still matters today over what came and wen
 - **Google Drive**: docs shared with the user or commented on in the window, when they tie to a project.
 - **Calendar**: if a calendar tool is available (for example a Google Calendar connector), read today
   and tomorrow. If no calendar tool works, set `day.calendar_connected` to false, leave `day.events`
-  empty, and add a line to `gaps`.
+  empty, and add a line to `gaps`. Meetings the user organises or presents at today or tomorrow can
+  give a prep to-do.
+- **The user's own work in progress** (for `in_progress` and `priorities`). Look past the scan window
+  here, up to two weeks back, because ongoing work does not restart each day:
+  - all the user's open PRs, drafts included (`gh search prs --author=@me --state=open --limit 50`), and
+    for each the review decision, unresolved comments, checks and mergeability
+    (`gh pr view <url> --json title,isDraft,reviewDecision,reviews,comments,statusCheckRollup,mergeable,updatedAt`);
+  - the user's PRs merged in the last week that may still need a deploy or a follow-up
+    (`gh search prs --author=@me --merged --merged-at=">=<date>"`);
+  - tasks assigned to the user that are not done, in the Notion task databases named in the profile;
+  - the user's own Slack messages and emails where they promised work ("I'll", "will do", "on it",
+    "let me check", "I will raise a PR") and the work is not done yet;
+  - the previous brief's `in_progress` list: re-check every item and update its state.
 
 Follow links: when a Slack message or an email points to a PR, a Notion page or a doc, open that
 source. The source the user must act on is the item's `source_url`, not the message that mentioned it.
@@ -106,11 +119,44 @@ threads, prep for a meeting they run. Not a reminder, and not something only the
 merge, click). Read the full source and its links first. The body says who is waiting, what they need,
 and what the starting point will contain. `cta_prompt` is the request the user will paste into Claude.
 
-**todos** (usually three to six): things the user should act on today, ranked by impact. Each title
-names the action and the person ("Reply to Asha on the rollout plan"). The body (one or two short
-sentences) says what they are waiting for and why it is today. Set `emphasis: true` on the single most
-urgent one. Add `cta_label` and `cta_prompt` only when Claude can do substantial work on it (draft a
-hard reply, pull many threads together, stress-test a plan). Leave them out for transactional items.
+**priorities** (three to five, most important first): the user's top streams of work right now, from
+Step 1, settled after you have seen every source. Each has a `title` that names the stream and its
+goal ("Sustenance clean-up: land the SCTV removal PRs"), a `status` (one sentence: where it stands, with
+numbers when you have them), and a `next_step` (one sentence: the single most useful thing to do next).
+Add `source_url` and `source_name` when one page tracks the stream (a Notion hub, an epic, a doc). These
+are streams of work, not single tasks; the to-dos and in-progress items below are the pieces.
+
+**todos** (aim for six to ten, ranked by impact): discrete actions where someone is waiting on the user
+or a deadline is near: replies owed, reviews requested, sign-offs and access reviews, answers promised,
+prep for a meeting they run, owned duties that need a step today. Search widely before you settle: a
+short list usually means the search stopped early. Every to-do still needs a verifier `KEEP`; never pad
+with weak items to reach a number. Each title names the action and the person ("Reply to Asha on the
+rollout plan"). The body (one or two short sentences) says what they are waiting for and why it matters
+now. Set `emphasis: true` on the one or two most urgent. Add `cta_label` and `cta_prompt` only when
+Claude can do substantial work on it (draft a hard reply, pull many threads together, stress-test a
+plan). Leave them out for transactional items.
+
+**in_progress** (up to twelve, most important first): work the user owns that is under way and needs
+them to carry it on: their open PRs, their assigned tasks, docs they are writing, fixes they promised.
+For each, give the project `label`, a `title` that names the work ("Remove the SCTV meta groups,
+sharechat-dashboard"), a `stage`, a short `state` in plain words (40 characters at most), and a
+`next_step` (one sentence). Stages:
+- `ready`: nothing blocks the user: approved and ready to merge, merged and ready to deploy.
+- `blocked`: failing checks, merge conflicts, or changes requested from the user.
+- `waiting`: waiting on someone else (review, QA label, an answer); the next step names who to nudge.
+- `in_progress`: the user is still building or writing it.
+- `draft`: draft PRs or early docs that are not shared yet.
+
+To-dos and in-progress work never repeat each other. If someone else is waiting on the user for a
+discrete action, it is a to-do. If it is the user's own ongoing work, it is in progress, even when
+someone else will benefit from it.
+
+When fewer than six to-dos pass verification, fill the gap from in-progress work: take the `ready` and
+`waiting` items whose next step is one action the user can do today (merge and deploy an approved PR,
+ask a named person for an approval, rebase to clear conflicts) and that matter most to the top
+priorities. Write each as a to-do that names the action and the person ("Ask Kumail for the code-owner
+approval on the group chatroom PR"), and remove it from `in_progress`. Never invent an action to reach
+six.
 
 **updates** (usually two to four): things the user would learn from and would otherwise miss: what
 another team shipped, decided, broke or found that bears on their work. Never something the user did
@@ -136,7 +182,8 @@ example `https://app.slack.com/client`, `https://mail.google.com/mail/u/0/#inbox
 - Plain text only in every field: no markdown, no HTML, no line breaks, no em dashes.
 - Every `source_url` is a full https URL that came from a tool result in this run, and that you opened.
   If you have no such URL for an item, drop the item.
-- A `source_url` appears in only one section. If two items are the same work or the same news, keep one.
+- A `source_url` appears in only one of push_forward, todos, in_progress and updates. If two items are
+  the same work or the same news, keep one. A priority may share a URL with an item in another section.
 - Each `label` is a short project or area name ("Config service", "ITGC audit", "On-call").
 - Title: short, names the next action given the current state. Body: adds what the title does not say.
 - Never invent who said what. Attribute only what the source shows, to the person who wrote it.
