@@ -1,0 +1,146 @@
+#!/bin/bash
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/.." && pwd)"
+LABEL="com.$(id -un).daily-brief"
+PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
+TODAY="$(date +%F)"
+AWAY_FILE="$ROOT/out/.away-until"
+ANSWER_FILE="$ROOT/out/.answer"
+LATER_FILE="$ROOT/out/.ask-after"
+
+if [ -t 1 ]; then BOLD=$'\033[1m' PLAIN=$'\033[0m'; else BOLD="" PLAIN=""; fi
+
+ask_from() {
+  [ -f "$PLIST" ] \
+    && [ "$(plutil -extract ProgramArguments.1 raw "$PLIST" 2>/dev/null)" = "$ROOT/bin/ask" ] \
+    && plutil -extract ProgramArguments.2 raw "$PLIST" 2>/dev/null
+}
+
+today_status() {
+  local away_until="" answer="" ask_at
+  [ -f "$AWAY_FILE" ] && away_until="$(tr -d '[:space:]' <"$AWAY_FILE")"
+  [ "$(cut -d' ' -f1 "$ANSWER_FILE" 2>/dev/null)" = "$TODAY" ] && answer="$(cut -d' ' -f2 "$ANSWER_FILE")"
+  ask_at="$(ask_from)"
+  if [ -f "$ROOT/out/$TODAY/index.html" ]; then
+    echo "ready. Run: daily-brief"
+  elif [ -d "$ROOT/out/.lock" ]; then
+    echo "the agent is making it now"
+  elif [ -n "$away_until" ] && [[ ! "$TODAY" > "$away_until" ]]; then
+    echo "none, you are away"
+  elif [ "$(date +%u)" -gt 5 ]; then
+    echo "none at the weekend"
+  elif [ "$answer" = skip ]; then
+    echo "you skipped today. To make it anyway, run: daily-brief"
+  elif [ -f "$ROOT/out/$TODAY/run.log" ]; then
+    echo "failed. Run: daily-brief logs"
+  elif [ -f "$LATER_FILE" ] && [ "$(date +%s)" -lt "$(cat "$LATER_FILE")" ]; then
+    echo "not made yet. The popup asks again at $(date -r "$(cat "$LATER_FILE")" +%H:%M)"
+  elif [ -z "$ask_at" ]; then
+    echo "not made yet. Run: daily-brief"
+  elif [[ "$(date +%H:%M)" < "$ask_at" ]]; then
+    echo "not made yet. The popup asks from $ask_at"
+  else
+    echo "not made yet. Answer the popup, or run: daily-brief"
+  fi
+}
+
+job_status() {
+  if [ ! -f "$PLIST" ]; then
+    echo "not installed. Run: daily-brief install 09:30"
+    return
+  fi
+  local at status
+  at="$(ask_from)"
+  if [ -z "$at" ]; then
+    echo "out of date. Run: daily-brief install 09:30"
+    return
+  fi
+  status="$(launchctl list | awk -v label="$LABEL" '$3 == label { print $2 }')"
+  case "$status" in
+    "") echo "weekdays from $at, but not loaded. Run: daily-brief install $at" ;;
+    0) echo "weekdays from $at, when the Mac is open" ;;
+    *) echo "weekdays from $at. The last run failed (exit $status). Run: daily-brief logs" ;;
+  esac
+}
+
+away_status() {
+  if [ -f "$AWAY_FILE" ]; then
+    echo "until $(tr -d '[:space:]' <"$AWAY_FILE") (inclusive). Run: daily-brief away off"
+  else
+    echo "off"
+  fi
+}
+
+row() { printf '  %-52s %s\n' "$1" "$2"; }
+
+info() {
+  echo "${BOLD}daily-brief${PLAIN}: your daily work brief, made by Claude Code."
+  echo "Folder: $ROOT"
+  echo
+  echo "${BOLD}Status${PLAIN}"
+  printf '  %-16s %s\n' "Today's brief" "$(today_status)"
+  printf '  %-16s %s\n' "Weekday popup" "$(job_status)"
+  printf '  %-16s %s\n' "Away mode" "$(away_status)"
+  echo
+  echo "${BOLD}Which command to run${PLAIN}"
+  row "To do this" "Run"
+  row "Open today's brief. Make it first if it is missing." "daily-brief"
+  row "Make a new brief now, also at the weekend." "daily-brief new"
+  row "Make a new brief that reads from a date." "daily-brief new --since 2026-12-03"
+  row "Open the newest brief, with no agent run." "daily-brief open"
+  row "Render today's brief again after a design change." "daily-brief render"
+  row "Find why a brief failed." "daily-brief logs"
+  row "Stop the popup up to your last day away." "daily-brief away 2026-12-24"
+  row "Start the popup again before that day." "daily-brief away off"
+  row "Install the popup, or change the time it asks from." "daily-brief install 09:30"
+  row "Remove the popup." "daily-brief uninstall"
+  row "Show this information." "daily-brief info"
+  echo
+  echo "Add --no-open to 'daily-brief' or 'daily-brief new' to keep the browser closed."
+}
+
+open_latest() {
+  local page="$ROOT/out/latest/index.html"
+  if [ ! -f "$page" ]; then
+    echo "There is no brief yet. Run: daily-brief new" >&2
+    exit 1
+  fi
+  open "$page"
+}
+
+show_logs() {
+  local dir shown=0
+  dir="$(ls -1d "$ROOT"/out/20??-??-??/ 2>/dev/null | tail -1)"
+  dir="${dir%/}"
+  if [ -n "$dir" ] && [ -f "$dir/run.log" ]; then
+    echo "${BOLD}== $dir/run.log${PLAIN}"
+    tail -n 20 "$dir/run.log"
+    shown=1
+  fi
+  if [ -s "$ROOT/out/launchd.log" ]; then
+    [ "$shown" = 1 ] && echo
+    echo "${BOLD}== $ROOT/out/launchd.log${PLAIN} (output of the weekday job)"
+    tail -n 20 "$ROOT/out/launchd.log"
+    shown=1
+  fi
+  [ "$shown" = 1 ] || echo "There are no logs yet."
+}
+
+case "${1:-}" in
+  info | help | -h | --help) info ;;
+  "" | -*) exec "$ROOT/bin/run-brief" "$@" ;;
+  new) shift; exec "$ROOT/bin/run-brief" --force "$@" ;;
+  render) shift; exec "$ROOT/bin/run-brief" --render-only "$@" ;;
+  open) open_latest ;;
+  logs) show_logs ;;
+  away) shift; exec "$ROOT/bin/away" "$@" ;;
+  install) shift; exec "$ROOT/bin/install" "$@" ;;
+  uninstall) shift; exec "$ROOT/bin/uninstall" "$@" ;;
+  *)
+    echo "Unknown command: $1" >&2
+    echo >&2
+    info >&2
+    exit 2
+    ;;
+esac

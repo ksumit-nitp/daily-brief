@@ -1,0 +1,70 @@
+#!/bin/bash
+# Ask once each weekday whether to make today's brief. launchd starts this every minute while the Mac is awake.
+# Usage: ask [HH:MM]   (do not ask before this time; default 09:30)
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+[ -f "$ROOT/config/local.env" ] && . "$ROOT/config/local.env"
+
+ASK_FROM="${1:-09:30}"
+LATER_MIN="${BRIEF_LATER_MIN:-60}"
+DIALOG_SECONDS=900
+DAY="$(date +%F)"
+ANSWER_FILE="$ROOT/out/.answer"
+LATER_FILE="$ROOT/out/.ask-after"
+AWAY_FILE="$ROOT/out/.away-until"
+
+[ "$(date +%u)" -le 5 ] || exit 0
+[[ "$(date +%H:%M)" < "$ASK_FROM" ]] && exit 0
+[ -f "$ROOT/out/$DAY/index.html" ] && exit 0
+[ -d "$ROOT/out/.lock" ] && exit 0
+[ "$(cut -d' ' -f1 "$ANSWER_FILE" 2>/dev/null)" = "$DAY" ] && exit 0
+if [ -f "$AWAY_FILE" ] && [[ ! "$DAY" > "$(tr -d '[:space:]' <"$AWAY_FILE")" ]]; then
+  exit 0
+fi
+if [ -f "$LATER_FILE" ] && [ "$(date +%s)" -lt "$(cat "$LATER_FILE")" ]; then
+  exit 0
+fi
+ioreg -n Root -d1 | grep -q '"CGSSessionScreenIsLocked"=Yes' && exit 0
+
+PREV="$(ls -1 "$ROOT"/out/20??-??-??/brief.json 2>/dev/null | grep -v "/$DAY/" | tail -1 || true)"
+if [ -n "$PREV" ]; then
+  FROM="It reads everything since your last brief: $(date -r "$(stat -f %m "$PREV")" '+%a %-d %b, %H:%M')."
+else
+  FROM="It reads everything since the last working day."
+fi
+MESSAGE="Make today's brief now?
+
+$FROM
+
+If you skip today, the next brief covers today too."
+
+ANSWER="$(osascript - "$MESSAGE" "$DIALOG_SECONDS" <<'OSA' 2>/dev/null
+on run argv
+  activate
+  set reply to display dialog (item 1 of argv) with title "Daily brief" buttons {"Skip today", "Later", "Start now"} default button "Start now" giving up after ((item 2 of argv) as integer)
+  if gave up of reply then return "no answer"
+  return button returned of reply
+end run
+OSA
+)"
+[ "$ANSWER" = "no answer" ] || echo "$(date '+%F %H:%M') Popup answer: ${ANSWER:-the popup failed}" >&2
+
+case "$ANSWER" in
+  "")
+    echo $(($(date +%s) + DIALOG_SECONDS)) >"$LATER_FILE"
+    ;;
+  "Start now")
+    printf '%s start\n' "$DAY" >"$ANSWER_FILE"
+    rm -f "$LATER_FILE"
+    exec "$ROOT/bin/run-brief"
+    ;;
+  "Skip today")
+    printf '%s skip\n' "$DAY" >"$ANSWER_FILE"
+    rm -f "$LATER_FILE"
+    ;;
+  "Later")
+    echo $(($(date +%s) + LATER_MIN * 60)) >"$LATER_FILE"
+    ;;
+esac
+exit 0

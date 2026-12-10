@@ -1,14 +1,25 @@
 {
   "greeting": "Two meetings and a long open afternoon. The calendar is being kind to you today.",
-  "push_forward": {
-    "label": "Checkout",
-    "title": "Draft the rollback section of the checkout migration plan",
-    "body": "Asha asked on Friday for a rollback plan before Thursday's go or no-go. The doc has the rollout steps but the rollback section is still empty, and two threads already list the failure cases to cover.",
-    "source_url": "https://docs.example.com/checkout-migration",
-    "source_name": "Google Drive",
-    "cta_label": "Draft the rollback plan",
-    "cta_prompt": "Draft the rollback section of the checkout migration plan for Asha's go or no-go review, covering the failure cases raised by Ravi and Meera."
-  },
+  "push_forward": [
+    {
+      "label": "Checkout",
+      "title": "Draft the rollback section of the checkout migration plan",
+      "body": "Asha asked on Friday for a rollback plan before Thursday's go or no-go. The doc has the rollout steps but the rollback section is still empty, and two threads already list the failure cases to cover.",
+      "source_url": "https://docs.example.com/checkout-migration",
+      "source_name": "Google Drive",
+      "cta_label": "Draft the rollback plan",
+      "cta_prompt": "Draft the rollback section of the checkout migration plan for Asha's go or no-go review, covering the failure cases raised by Ravi and Meera."
+    },
+    {
+      "label": "Payments",
+      "title": "Summarise the retry storm threads for Ravi's incident review",
+      "body": "Ravi runs the incident review on Wednesday. Three threads and one dashboard note describe the retry storm, but nobody has put the timeline in one place.",
+      "source_url": "https://chat.example.com/archives/payments-incident",
+      "source_name": "Slack",
+      "cta_label": "Write the timeline",
+      "cta_prompt": "Write one timeline of the payments retry storm from the three incident threads, for Ravi's review on Wednesday, with the open questions at the end."
+    }
+  ],
   "priorities": [
     {
       "title": "Checkout migration: go or no-go on Thursday",
