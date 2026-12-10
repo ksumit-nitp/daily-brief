@@ -50,7 +50,7 @@ open_page() { [ "$OPEN_PAGE" = 1 ] && open "$OUT/index.html"; return 0; }
 
 render() {
   python3 "$ROOT/bin/render.py" "$OUT/brief.json" "$OUT" --run "$OUT/run.json" --day "$DAY" >>"$LOG" 2>&1 \
-    && ln -sfn "$OUT" "$ROOT/out/latest"
+    && ln -sfn "$DAY" "$ROOT/out/latest"
 }
 
 if [ "$RENDER_ONLY" = 1 ]; then
@@ -147,7 +147,8 @@ ok=0
 for attempt in $(seq 1 "$ATTEMPTS"); do
   log "Attempt $attempt: model=$MODEL effort=$EFFORT window from $SINCE"
   # macOS has no timeout(1); perl's alarm kills claude if it runs too long.
-  perl -e 'alarm shift; exec @ARGV or die "exec failed: $!"' "$((TIMEOUT_MIN * 60))" \
+  # Bash keeps Claude's shell off ~/.zshrc: a .zshrc that reads ~/Documents makes macOS ask for Documents access.
+  SHELL=/bin/bash perl -e 'alarm shift; exec @ARGV or die "exec failed: $!"' "$((TIMEOUT_MIN * 60))" \
     claude -p \
       --model "$MODEL" --fallback-model "$FALLBACK_MODEL" --effort "$EFFORT" \
       --permission-mode auto \

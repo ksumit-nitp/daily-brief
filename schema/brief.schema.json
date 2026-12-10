@@ -8,17 +8,21 @@
       "description": "One or two warm, playful sentences about the shape of the day. No specific items."
     },
     "push_forward": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["label", "title", "body", "source_url", "source_name", "cta_label", "cta_prompt"],
-      "properties": {
-        "label": { "type": "string" },
-        "title": { "type": "string" },
-        "body": { "type": "string" },
-        "source_url": { "type": "string", "pattern": "^https://" },
-        "source_name": { "type": "string" },
-        "cta_label": { "type": "string", "maxLength": 28 },
-        "cta_prompt": { "type": "string" }
+      "type": "array",
+      "description": "Work that Claude can move forward for the user, most valuable first.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label", "title", "body", "source_url", "source_name", "cta_label", "cta_prompt"],
+        "properties": {
+          "label": { "type": "string" },
+          "title": { "type": "string" },
+          "body": { "type": "string" },
+          "source_url": { "type": "string", "pattern": "^https://" },
+          "source_name": { "type": "string" },
+          "cta_label": { "type": "string", "maxLength": 28 },
+          "cta_prompt": { "type": "string" }
+        }
       }
     },
     "priorities": {
@@ -33,7 +37,9 @@
           "status": { "type": "string" },
           "next_step": { "type": "string" },
           "source_url": { "type": "string", "pattern": "^https://" },
-          "source_name": { "type": "string" }
+          "source_name": { "type": "string" },
+          "cta_label": { "type": "string", "maxLength": 28 },
+          "cta_prompt": { "type": "string" }
         }
       }
     },
@@ -55,12 +61,15 @@
           "state": { "type": "string", "maxLength": 40 },
           "next_step": { "type": "string" },
           "source_url": { "type": "string", "pattern": "^https://" },
-          "source_name": { "type": "string" }
+          "source_name": { "type": "string" },
+          "cta_label": { "type": "string", "maxLength": 28 },
+          "cta_prompt": { "type": "string" }
         }
       }
     },
     "updates": {
       "type": "array",
+      "description": "News from others. The page shows each cta_prompt as More info, so cta_label is not used.",
       "items": { "$ref": "#/definitions/item" }
     },
     "day": {
@@ -80,7 +89,11 @@
               "end": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" },
               "title": { "type": "string" },
               "note": { "type": "string" },
-              "url": { "type": "string", "pattern": "^https://" }
+              "url": { "type": "string", "pattern": "^https://" },
+              "cta_prompt": {
+                "type": "string",
+                "description": "Prepares the user for this meeting. The page shows it as Plan meeting."
+              }
             }
           }
         }

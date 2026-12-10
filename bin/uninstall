@@ -1,5 +1,5 @@
 #!/bin/bash
-# Remove the weekday launchd job. Generated briefs in out/ stay.
+# Remove the weekday launchd job. Generated briefs in out/ and the daily-brief command stay.
 set -euo pipefail
 
 LABEL="com.$(id -un).daily-brief"

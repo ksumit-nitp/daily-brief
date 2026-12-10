@@ -1,24 +1,34 @@
 # daily-brief
 
-A daily work brief, made by Claude Code on your Mac each weekday morning.
+A daily work brief, made by Claude Code on your Mac each weekday morning, when you say yes.
 
 The brief reads your Slack, Gmail, GitHub, Notion, Google Drive and calendar. It shows:
 
-- **Push your work forward**: one piece of work that Claude can start for you.
-- **Top priorities**: your three to five most important streams of work, with their status and next step.
+- **Push your work forward**: one to ten pieces of work that Claude can start for you.
+- **Top priorities**: your five to seven most important streams of work, with their status and next step.
 - **Top to-dos**: six to ten actions where someone waits for you. Each to-do has a check box.
 - **Continue your work**: your own work that is in progress (open PRs, assigned tasks, promised fixes),
   with a stage (ready, blocked, waiting, in progress, draft) and the next step.
-- **New updates**: news from other people and teams that changes your work.
+- **New updates**: five to ten items of news from other people and teams that change your work.
 - **Your day**: your meetings, with notes.
 - **Looking ahead**: one or two sentences about tomorrow.
 
-Each item has a link to its source. Some items have a button that opens claude.ai with a prepared
-request, and a button that copies the request.
+Each item has a link to its source, a button that opens claude.ai with a prepared request, and a
+**Copy prompt** button. The agent writes each request for its item, and the page adds the source link.
+The update button is **More info**. The meeting button is **Plan meeting**: it asks Claude to collect
+the context and data for the meeting before it starts. If the agent gives no request for an item, the
+page makes a generic one from the item's text.
 
 ## How it works
 
-1. At 09:30 on weekdays, launchd starts `bin/run-brief`.
+1. On weekdays from 09:30, a popup asks: **Start now**, **Later** or **Skip today**. It shows soon
+   after you open and unlock the Mac. launchd starts `bin/ask` each minute while the Mac is awake,
+   and `bin/ask` asks only once each day.
+   - **Start now** starts `bin/run-brief`. The brief reads everything since your last brief.
+   - **Later** asks again after 60 minutes (`BRIEF_LATER_MIN`).
+   - **Skip today** makes no brief today. The next brief reads from your last brief, so it covers
+     today too.
+   - If you do not answer, the popup closes after 15 minutes and shows again.
 2. `bin/run-brief` starts `claude -p` in auto mode. The prompt is `prompt/brief.md`, plus your
    profile (`config/profile.md`) and the run context (time, scan window, previous brief).
 3. The agent reads your sources. A second agent (`prompt/verifier.md`) checks each to-do against its
@@ -49,49 +59,60 @@ All output stays on your Mac, in `out/YYYY-MM-DD/`:
 
 ## Set up
 
-1. Copy `config/profile.example.md` to `config/profile.md`. Write your role, projects, people and
+1. Put this folder outside `~/Documents`, `~/Desktop` and `~/Downloads`, for example in `~/work`.
+   macOS does not let a background job read those folders, and it does not ask for permission.
+2. Copy `config/profile.example.md` to `config/profile.md`. Write your role, projects, people and
    channels in it.
-2. Make a brief now, to test the setup:
-
-   ```bash
-   bin/run-brief --force
-   ```
-
-3. Install the weekday job (the default time is 09:30):
+3. Install the weekday popup and the `daily-brief` command. The popup does not ask before the time
+   that you give (the default is 09:30):
 
    ```bash
    bin/install 09:30
    ```
 
-To remove the job, run `bin/uninstall`.
+   The command goes in `~/.local/bin`. That folder must be in your `PATH`.
+4. Make a brief now, to test the setup:
 
-## Commands
+   ```bash
+   daily-brief new
+   ```
 
-| Command | Result |
+## Which command to run
+
+Run `daily-brief info` to see this list, and the state of today's brief, the weekday popup and away mode.
+
+| To do this | Run |
 | --- | --- |
-| `bin/run-brief` | Makes today's brief. If it exists, opens it. Does nothing at the weekend. |
-| `bin/run-brief --force` | Makes a new brief, also at the weekend. |
-| `bin/run-brief --render-only` | Renders today's `brief.json` again. Use this after you change the template. |
-| `bin/run-brief --no-open` | Does not open the browser. |
-| `bin/run-brief --force --since 2026-12-03` | Makes a new brief that reads from 3 Dec, 09:00. You can also give `"2026-12-03 14:00"`. |
-| `bin/away 2026-12-10` | Stops the briefs up to and including 10 Dec. |
-| `bin/away off` | Cancels away mode. `bin/away` with no date shows the state. |
-| `python3 bin/render.py examples/sample-brief.json /tmp/sample` | Renders the sample data, with no agent run. |
-| `bin/install HH:MM` | Installs the job, or changes its time. |
-| `bin/uninstall` | Removes the job. |
+| Open today's brief. Make it first if it is missing, with no popup. Does nothing at the weekend. | `daily-brief` |
+| Make a new brief now, also at the weekend. | `daily-brief new` |
+| Make a new brief that reads from 3 Dec, 09:00. You can also give `"2026-12-03 14:00"`. | `daily-brief new --since 2026-12-03` |
+| Open the newest brief, with no agent run. | `daily-brief open` |
+| Render today's `brief.json` again, after you change the template. | `daily-brief render` |
+| Find why a brief failed. Shows the newest `run.log` and `out/launchd.log`. | `daily-brief logs` |
+| Stop the popup up to and including 24 Dec. | `daily-brief away 2026-12-24` |
+| Cancel away mode. With no argument, `daily-brief away` shows the state. | `daily-brief away off` |
+| Install the popup, or change the time it asks from. | `daily-brief install 09:30` |
+| Remove the popup. The `daily-brief` command stays. | `daily-brief uninstall` |
+| Show the commands and the state. | `daily-brief info` |
+| Render the sample data, with no agent run. | `python3 bin/render.py examples/sample-brief.json /tmp/sample` |
+
+Add `--no-open` to `daily-brief` or `daily-brief new` to keep the browser closed.
+
+`daily-brief` calls the scripts in `bin/`: `run-brief`, `away`, `install` and `uninstall`. The popup is `bin/ask`. You can run
+them directly. To remove the command, delete `~/.local/bin/daily-brief`.
 
 ## Weekends and leave
 
 Each brief reads everything from the time of the previous brief to now. The agent knows that you have
 not seen anything from that time.
 
-- **Weekends.** There is no brief on Saturday or Sunday. Monday's brief reads from Friday's brief, so it
+- **Weekends.** There is no popup on Saturday or Sunday. Monday's brief reads from Friday's brief, so it
   includes the weekend.
 - **Leave, with the Mac off.** Nothing runs. Your first brief back reads from your last brief, up to
   14 days back (`BRIEF_MAX_LOOKBACK_DAYS`).
-- **Leave, with the Mac on.** Run `bin/away YYYY-MM-DD` with your last day away before you go. If you
-  do not, a brief is made each day, and your first brief back reads only from the day before. To
-  recover, run `bin/run-brief --force --since YYYY-MM-DD` with your first day away.
+- **Leave, with the Mac on.** The popup asks each weekday. If nobody answers, no brief is made, and
+  your first brief back reads from your last brief. To stop the popup, run
+  `daily-brief away YYYY-MM-DD` with your last day away before you go.
 
 ## Settings
 
@@ -107,6 +128,7 @@ Copy `config/local.env.example` to `config/local.env` and change the values:
 | `BRIEF_ATTEMPTS` | `2` | The number of attempts before the run fails |
 | `BRIEF_OPEN` | `1` | Set to `0` to not open the browser |
 | `BRIEF_MAX_LOOKBACK_DAYS` | `14` | The longest window, in days, after a gap |
+| `BRIEF_LATER_MIN` | `60` | The minutes to wait before the popup asks again after **Later** |
 
 ## Improve the brief
 
@@ -120,7 +142,7 @@ Copy `config/local.env.example` to `config/local.env` and change the values:
 | The paintings | `paintings/catalog.json` |
 | Tools that the agent must never use | `config/deny-tools.txt` |
 
-After a change to the prompt, run `bin/run-brief --force` and compare the new brief with the old one.
+After a change to the prompt, run `daily-brief new` and compare the new brief with the old one.
 `out/YYYY-MM-DD/prompt.md` shows the exact prompt of each run.
 
 ## Safety
@@ -139,10 +161,12 @@ After a change to the prompt, run `bin/run-brief --force` and compare the new br
 
 | Problem | Do this |
 | --- | --- |
-| No brief in the morning | Read `out/YYYY-MM-DD/run.log` and `out/launchd.log`. |
-| "Your day" says the calendar is not connected | Connect the Google Calendar connector in claude.ai, then run `bin/run-brief --force`. |
+| No popup in the morning | Run `daily-brief info`. The popup does not show before its time, at the weekend, in away mode, while the screen is locked, or after you answered it today. |
+| No brief after **Start now** | Run `daily-brief info`, then `daily-brief logs`. |
+| `out/launchd.log` shows `Operation not permitted` | The folder is in `~/Documents`, `~/Desktop` or `~/Downloads`. macOS stops the job there. Move the folder, for example to `~/work`, and run `bin/install` again from the new place. |
+| "Your day" says the calendar is not connected | Connect the Google Calendar connector in claude.ai, then run `daily-brief new`. |
 | A source is missing | Read `gaps` in `brief.json`, and `permission_denials` in `run.json`. |
-| The Mac was asleep at 09:30 | launchd starts the job when the Mac wakes. If the Mac was off, run `bin/run-brief`. |
+| You skipped today, and now you want the brief | Run `daily-brief`. |
 | The painting does not show | The download failed. The page shows a gradient. The next run tries again. |
 
 Paintings: Art Institute of Chicago open access, public domain (CC0). https://www.artic.edu/open-access

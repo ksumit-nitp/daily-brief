@@ -148,7 +148,22 @@ a { color: inherit; }
   border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
 }
 
+.pushes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.push {
+  padding: 22px 0;
+  border-top: 1px solid var(--line);
+}
+
+.push:first-child { padding-top: 0; border-top: 0; }
+.push:last-child { padding-bottom: 0; }
+
 .push h3 { font-size: 22px; }
+.push + .push h3 { font-size: 18px; }
 
 .block h3 {
   margin: 8px 0 6px;
@@ -224,6 +239,16 @@ a.src:hover { color: var(--text); }
 }
 
 .cta:hover { filter: brightness(1.08); }
+
+.cta.soft {
+  padding: 4px 12px;
+  border: 1px solid var(--accent);
+  background: transparent;
+  color: var(--accent);
+  font-size: 12px;
+}
+
+.cta.soft:hover { background: var(--accent); color: var(--accent-ink); filter: none; }
 
 .copy {
   padding: 4px 12px;
@@ -382,6 +407,7 @@ a.src:hover { color: var(--text); }
 .event .what { font-weight: 600; }
 .event .what a { text-decoration: none; }
 .event .note { color: var(--muted); font-size: 14px; }
+.event .meta { margin-top: 6px; }
 
 .ahead { font: italic 19px/1.5 var(--serif); }
 
