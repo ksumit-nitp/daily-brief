@@ -70,7 +70,7 @@ All output stays on your Mac, in `out/YYYY-MM-DD/`:
 
    The command goes in `~/.local/bin`. That folder must be in your `PATH`.
 3. Answer the setup questions. `bin/install` asks them if you have no profile. They are about your name,
-   role, team, sort of work, tools, meeting notes, Slack handle, projects, people and channels. The setup finds your name,
+   role, team, sort of work, tools, meeting notes, Slack handle, where to confirm a deploy, projects, people and channels. The setup finds your name,
    email, GitHub login and time zone, and you can correct them. To change an answer later, run
    `daily-brief setup`. Enter keeps the current answer.
 4. Make a brief now, to test the setup:

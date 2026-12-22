@@ -44,7 +44,7 @@ def interview(text, answers):
 
 class SetupTest(unittest.TestCase):
     def test_new_profile(self):
-        got = interview("", ["", "Engineer", "Payments", "Build APIs", "", "", "", "", "asha", "u01abcdef", "",
+        got = interview("", ["", "Engineer", "Payments", "Build APIs", "", "", "", "", "asha", "u01abcdef", "", "DeployBot, GitHub Actions",
                              "Checkout: new API", "Search", "", "", "", "Ravi: owns search", "", "#pay", "", ""])
         self.assertEqual(got, setup.INTRO + """
 ## Me
@@ -59,6 +59,7 @@ class SetupTest(unittest.TestCase):
 - Slack handle: @asha
 - Slack user ID: U01ABCDEF
 - GitHub login: asha
+- Deploy confirmation: DeployBot, GitHub Actions
 
 ## Top projects (most important first)
 
@@ -75,14 +76,14 @@ class SetupTest(unittest.TestCase):
 """)
 
     def test_enter_keeps_everything(self):
-        self.assertEqual(interview(OLD, [""] * 17), OLD)
+        self.assertEqual(interview(OLD, [""] * 18), OLD)
 
     def test_edit_keeps_custom_text(self):
-        got = interview(OLD, ["", "Lead"] + [""] * 9 + ["a", "Search", ""] + [""] * 5)
+        got = interview(OLD, ["", "Lead"] + [""] * 10 + ["a", "Search", ""] + [""] * 5)
         self.assertEqual(got, OLD.replace("Role: Engineer", "Role: Lead").replace("new API\n", "new API\n\n2. Search\n".replace("\n\n", "\n")))
 
     def test_skips_questions_for_unused_tools(self):
-        got = interview("", ["", "PM", "", "Write specs", "", "", "gmail, calendar", "", "", "", "", "", ""])
+        got = interview("", ["", "PM", "", "Write specs", "", "", "gmail, calendar", "", "", "", "", "", "", ""])
         self.assertIn("- Tools: Gmail, Google Calendar\n", got)
         self.assertNotIn("Slack", got)
         self.assertNotIn("GitHub", got)

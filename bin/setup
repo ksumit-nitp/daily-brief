@@ -28,6 +28,8 @@ FIELDS = [
     ("Slack handle", "Your Slack handle", "for example: @asha", False),
     ("Slack user ID", "Your Slack member ID", "Slack profile > three dots > Copy member ID. Empty: the agent finds it", False),
     ("GitHub login", "Your GitHub login", "", False),
+    ("Deploy confirmation", "Where can the brief confirm that your work is deployed",
+     "for example: DeployBot in Slack, #checkout-deploys, release notes in Notion, GitHub Actions. Empty: none", False),
 ]
 
 SECTIONS = [

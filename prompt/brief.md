@@ -16,7 +16,7 @@ unclear, keep reading or leave the item out. An item you could not confirm is wo
   anything as read, in any tool. Never call a tool whose name says send, post, create, update, delete,
   add, reply, label, trash, forward or schedule.
 - Use Bash only for read-only `gh` commands (`gh search ...`, `gh pr view ...`, `gh pr list ...`,
-  `gh pr checks ...`, `gh issue view ...`, `gh api` with GET only) and for `date`. Nothing else.
+  `gh pr checks ...`, `gh issue view ...`, `gh run list ...`, `gh api` with GET only) and for `date`. Nothing else.
 - Do not write or edit files. Your only output is the final JSON.
 
 ## Inputs you get
@@ -98,10 +98,19 @@ way, and prefer what is still open or still matters today over what came and wen
     for each the review decision, unresolved comments, checks and mergeability
     (`gh pr view <url> --json title,isDraft,reviewDecision,reviews,comments,statusCheckRollup,mergeable,updatedAt`);
   - the user's PRs merged in the last week (`gh search prs --author=@me --merged --merged-at=">=<date>"`).
-    If the user has Slack, do one quick search for each service, for deploy messages after the merge. Keep
-    the PR only when a message, a ticket or the PR clearly says that the deploy or a follow-up is still to
-    do, or that the deploy is paused or failed. If a message says that it is deployed, or if nothing is
-    clear, leave it out. Do not search further, and do not guess;
+    For each service, do one quick check for a deploy after the merge, in each place that the profile's
+    `Deploy confirmation` line names. Without that line, do one Slack search if the user has Slack.
+    - Slack bot or channel: search for the service name in messages from that bot (include bot messages) or
+      in that channel.
+    - Notes or release pages: find the entry for the service or the PR.
+    - GitHub CI/CD: `gh run list` for the deploy workflow, or the repo's deployments with `gh api`. A build
+      or test run that passed is not a deploy.
+
+    Match the exact service and environment, and use the newest result:
+    - succeeded, or promoted to 100% in production: it is deployed, leave it out;
+    - paused, waiting for promotion, failed or rolled back: keep it, and give the stage and the next step;
+    - no result, or not clear: keep it only if a ticket, a person or the PR says that a deploy or a
+      follow-up is still to do. Do not search further, and do not guess;
   - tasks assigned to the user that are not done, in the Notion task databases named in the profile;
   - the user's own Slack messages and emails where they promised work ("I'll", "will do", "on it",
     "let me check", "I will raise a PR") and the work is not done yet;
