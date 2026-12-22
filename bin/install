@@ -57,4 +57,7 @@ launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
 launchctl bootstrap "gui/$(id -u)" "$PLIST"
 echo "Installed $LABEL: on weekdays from $AT, a popup asks if you want to make the brief. Plist: $PLIST"
 
+if ! grep -q '^- Meeting notes:' "$ROOT/config/profile.md"; then
+  echo "To add your meeting transcripts and summaries to the brief, run: daily-brief setup"
+fi
 echo "Run 'daily-brief info' to see the commands."

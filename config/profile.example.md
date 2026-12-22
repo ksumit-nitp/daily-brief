@@ -11,6 +11,7 @@ Keep it short and true. Update it when your projects change.
 - Work: build features, answer the team on Slack, run planning meetings
 - Time zone: Asia/Kolkata
 - Tools: Slack, Gmail, GitHub, Notion, Google Drive, Google Calendar
+- Meeting notes: ~/meetings, Google Drive
 - Slack handle: @your-handle
 - Slack user ID: U00000000 (workspace: example.slack.com)
 - GitHub login: your-login (organisation: ExampleOrg)
