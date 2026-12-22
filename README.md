@@ -70,7 +70,7 @@ All output stays on your Mac, in `out/YYYY-MM-DD/`:
 
    The command goes in `~/.local/bin`. That folder must be in your `PATH`.
 3. Answer the setup questions. `bin/install` asks them if you have no profile. They are about your name,
-   role, team, sort of work, tools, Slack handle, projects, people and channels. The setup finds your name,
+   role, team, sort of work, tools, meeting notes, Slack handle, projects, people and channels. The setup finds your name,
    email, GitHub login and time zone, and you can correct them. To change an answer later, run
    `daily-brief setup`. Enter keeps the current answer.
 4. Make a brief now, to test the setup:
@@ -158,6 +158,8 @@ After a change to the prompt, run `daily-brief new` and compare the new brief wi
 - The agent can use only these built-in tools: Read, Grep, Glob, Bash, Agent and ToolSearch. It cannot
   write files.
 - The page shows agent text only as escaped plain text, and accepts only `https` links.
+- If you give a folder for your meeting notes, the agent reads the transcripts and summaries in it, and
+  their text goes to Claude. Leave the answer empty to keep them out.
 - `out/` and `config/profile.md` are not in git, because they contain your work data.
 
 ## Problems

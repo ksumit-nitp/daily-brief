@@ -82,6 +82,15 @@ way, and prefer what is still open or still matters today over what came and wen
   empty, and add a line to `gaps`. Meetings the user organises or presents at today or tomorrow can
   give a prep to-do. For meetings in the scan window, look for notes, recaps and threads, and find the
   follow-ups that the user owes.
+- **Meeting notes**: if the profile has a `Meeting notes` line, read the transcripts and summaries of the
+  meetings in the scan window from each place it names, even if `Tools` does not name it. In a folder,
+  find them by the date in the file name or by the modified time; if a meeting has a summary or notes
+  file, read it first, then check the points that matter in the transcript. Take from them the action
+  items the user accepted, the decisions that change their work, and what they promised to others. Then
+  check in the other sources if each one is done. In a transcript from `meet`, "Me" is the user. The
+  `source_url` of an item from a local file is the ticket, PR, doc, thread or calendar event about the
+  same work. If there is none, put the item in the `note` of a related event today, or drop it. If a
+  place cannot be read, add a line to `gaps`.
 - **The user's own work in progress** (for `in_progress` and `priorities`). Look past the scan window
   here, up to two weeks back, because ongoing work does not restart each day:
   - all the user's open PRs, drafts included (`gh search prs --author=@me --state=open --limit 50`), and

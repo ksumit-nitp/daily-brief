@@ -54,5 +54,7 @@ if [ ! -f "$ROOT/config/profile.md" ]; then
   else
     echo "The brief needs your profile. Run: daily-brief setup" >&2
   fi
+elif ! grep -q '^- Meeting notes:' "$ROOT/config/profile.md"; then
+  echo "To add your meeting transcripts and summaries to the brief, run: daily-brief setup"
 fi
 echo "Run 'daily-brief info' to see the commands."

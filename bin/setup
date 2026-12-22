@@ -12,6 +12,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 PROFILE = os.environ.get("BRIEF_PROFILE") or os.path.join(ROOT, "config", "profile.md")
 TOOLS = ["Slack", "Gmail", "GitHub", "Notion", "Google Drive", "Google Calendar"]
+PRIVATE_FOLDERS = ["~/Documents", "~/Desktop", "~/Downloads", "~/Library/Mobile Documents"]
 INTRO = "# Profile\n\nThe agent reads this file on every run. To change it, edit it or run `daily-brief setup`.\n"
 
 FIELDS = [
@@ -22,6 +23,8 @@ FIELDS = [
     ("Time zone", "Your time zone", "", True),
     ("Email", "Your work email", "", False),
     ("Tools", "Which of these do you use", ", ".join(TOOLS), True),
+    ("Meeting notes", "Where are your meeting transcripts and summaries",
+     "folders or tools, with commas between them, for example: ~/meetings, Google Drive. Empty: none", False),
     ("Slack handle", "Your Slack handle", "for example: @asha", False),
     ("Slack user ID", "Your Slack member ID", "Slack profile > three dots > Copy member ID. Empty: the agent finds it", False),
     ("GitHub login", "Your GitHub login", "", False),
@@ -53,6 +56,7 @@ def detect():
         "GitHub login": run("gh", "api", "user", "--jq", ".login"),
         "Time zone": zone,
         "Tools": ", ".join(TOOLS),
+        "Meeting notes": "~/meetings" if os.path.isdir(os.path.expanduser("~/meetings")) else "",
     }
 
 
@@ -86,6 +90,17 @@ def set_field(body, key, value):
     return "{}\n{}\n\n".format(kept or "", line) if kept else "\n{}\n\n".format(line)
 
 
+def folder_error(place):
+    path = os.path.realpath(os.path.expanduser(place))
+    if not os.path.isdir(path):
+        return "There is no folder {}.".format(place)
+    for private in PRIVATE_FOLDERS:
+        root = os.path.realpath(os.path.expanduser(private))
+        if path == root or path.startswith(root + os.sep):
+            return "macOS does not let the weekday brief read {}. Use a folder outside {}.".format(place, private)
+    return ""
+
+
 def clean(key, value):
     """Return (value, error)."""
     value = " ".join(value.split())
@@ -101,6 +116,13 @@ def clean(key, value):
         value = value.lstrip("@")
     if key == "Email" and not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", value):
         return "", "This is not an email address."
+    if key == "Meeting notes":
+        places = [place.strip() for place in value.split(",") if place.strip()]
+        for place in places:
+            error = folder_error(place) if place[0] in "~/" else ""
+            if error:
+                return "", error
+        value = ", ".join(places)
     if key == "Tools":
         names = {tool.lower(): tool for tool in TOOLS}
         names.update({"drive": "Google Drive", "calendar": "Google Calendar"})
