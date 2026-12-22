@@ -89,6 +89,7 @@ info() {
   row "Make a new brief now, also at the weekend." "daily-brief new"
   row "Make a new brief that reads from a date." "daily-brief new --since 2026-12-03"
   row "Open the newest brief, with no agent run." "daily-brief open"
+  row "Set or change your name, team, projects and tools." "daily-brief setup"
   row "Render today's brief again after a design change." "daily-brief render"
   row "Find why a brief failed." "daily-brief logs"
   row "Stop the popup up to your last day away." "daily-brief away 2026-12-24"
@@ -134,6 +135,7 @@ case "${1:-}" in
   render) shift; exec "$ROOT/bin/run-brief" --render-only "$@" ;;
   open) open_latest ;;
   logs) show_logs ;;
+  setup) shift; exec "$ROOT/bin/setup" "$@" ;;
   away) shift; exec "$ROOT/bin/away" "$@" ;;
   install) shift; exec "$ROOT/bin/install" "$@" ;;
   uninstall) shift; exec "$ROOT/bin/uninstall" "$@" ;;

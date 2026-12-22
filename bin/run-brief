@@ -100,10 +100,19 @@ else
   SINCE="$(date -v-"${BACK}"d '+%Y-%m-%d') 09:00 $(date +%Z)"
 fi
 
+if [ ! -f "$ROOT/config/profile.md" ] && [ -t 0 ]; then
+  "$ROOT/bin/setup"
+fi
+if [ ! -f "$ROOT/config/profile.md" ]; then
+  log "There is no profile. Run: daily-brief setup. Then run: daily-brief"
+  notify "Set up your profile first. Run: daily-brief setup. Then run: daily-brief"
+  exit 1
+fi
+
 {
   cat "$ROOT/prompt/brief.md"
   printf '\n\n# Profile\n\n'
-  if [ -f "$ROOT/config/profile.md" ]; then cat "$ROOT/config/profile.md"; else cat "$ROOT/config/profile.example.md"; fi
+  cat "$ROOT/config/profile.md"
   printf '\n\n# Run context\n\n'
   printf -- '- Now: %s (%s)\n' "$(date '+%A %Y-%m-%d %H:%M %Z')" "$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
   printf -- '- Scan window starts: %s\n' "$SINCE"

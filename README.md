@@ -52,18 +52,16 @@ All output stays on your Mac, in `out/YYYY-MM-DD/`:
 ## Requirements
 
 - macOS, with Claude Code (`claude`) signed in.
-- The claude.ai connectors for Slack, Gmail, Google Drive, Notion and Google Calendar. Connect them in
-  claude.ai settings, or with `/mcp` in Claude Code.
-- `gh`, signed in to GitHub.
+- The claude.ai connectors for the tools that you use: Slack, Gmail, Google Drive, Notion and Google
+  Calendar. Connect them in claude.ai settings, or with `/mcp` in Claude Code.
+- `gh`, signed in to GitHub, if you use GitHub.
 - Python 3.8 or later (only the standard library).
 
 ## Set up
 
 1. Put this folder outside `~/Documents`, `~/Desktop` and `~/Downloads`, for example in `~/work`.
    macOS does not let a background job read those folders, and it does not ask for permission.
-2. Copy `config/profile.example.md` to `config/profile.md`. Write your role, projects, people and
-   channels in it.
-3. Install the weekday popup and the `daily-brief` command. The popup does not ask before the time
+2. Install the weekday popup and the `daily-brief` command. The popup does not ask before the time
    that you give (the default is 09:30):
 
    ```bash
@@ -71,6 +69,10 @@ All output stays on your Mac, in `out/YYYY-MM-DD/`:
    ```
 
    The command goes in `~/.local/bin`. That folder must be in your `PATH`.
+3. Answer the setup questions. `bin/install` asks them if you have no profile. They are about your name,
+   role, team, sort of work, tools, Slack handle, projects, people and channels. The setup finds your name,
+   email, GitHub login and time zone, and you can correct them. To change an answer later, run
+   `daily-brief setup`. Enter keeps the current answer.
 4. Make a brief now, to test the setup:
 
    ```bash
@@ -87,6 +89,7 @@ Run `daily-brief info` to see this list, and the state of today's brief, the wee
 | Make a new brief now, also at the weekend. | `daily-brief new` |
 | Make a new brief that reads from 3 Dec, 09:00. You can also give `"2026-12-03 14:00"`. | `daily-brief new --since 2026-12-03` |
 | Open the newest brief, with no agent run. | `daily-brief open` |
+| Set or change your name, team, projects and tools. | `daily-brief setup` |
 | Render today's `brief.json` again, after you change the template. | `daily-brief render` |
 | Find why a brief failed. Shows the newest `run.log` and `out/launchd.log`. | `daily-brief logs` |
 | Stop the popup up to and including 24 Dec. | `daily-brief away 2026-12-24` |
@@ -136,7 +139,7 @@ Copy `config/local.env.example` to `config/local.env` and change the values:
 | --- | --- |
 | What the agent looks for, and how it chooses items | `prompt/brief.md` |
 | How a to-do is checked | `prompt/verifier.md` |
-| What the agent knows about you | `config/profile.md` |
+| What the agent knows about you | `daily-brief setup`, or edit `config/profile.md` |
 | The fields of the brief | `schema/brief.schema.json`, then `bin/render.py` |
 | The design | `template/brief.css`, `template/brief.html`, `template/brief.js` |
 | The paintings | `paintings/catalog.json` |

@@ -48,4 +48,11 @@ else
     *) echo "Add $(dirname "$LINK") to your PATH to run daily-brief." >&2 ;;
   esac
 fi
+if [ ! -f "$ROOT/config/profile.md" ]; then
+  if [ -t 0 ]; then
+    "$ROOT/bin/setup" || echo "The brief needs your profile. Run: daily-brief setup" >&2
+  else
+    echo "The brief needs your profile. Run: daily-brief setup" >&2
+  fi
+fi
 echo "Run 'daily-brief info' to see the commands."

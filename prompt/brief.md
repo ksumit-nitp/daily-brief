@@ -38,7 +38,14 @@ Before you gather items, answer for yourself:
    You will show this ranking in `priorities`.
 3. What fixed duties do they own (on-call, release, maintenance sync)? These count even when nobody asks.
 
+Fit the brief to the user's `Role` and `Work`. Pull requests are only one kind of work: for a user who
+does not write code, documents, tickets, designs, analyses and promises in messages are the work in
+progress, and the stages below apply to them in the same way.
+
 ## Step 2: Scan every source, in parallel
+
+If the profile has a `Tools` line, scan only the tools it names. A tool that it does not name is not a
+gap: do not add it to `gaps`, but still set `day.calendar_connected` to false when there is no calendar.
 
 Scan window: from the start given in the run context to now. The window can cover several days: a
 weekend, or days the user was on leave. The user has seen nothing from the window, so cover all of it,
@@ -47,6 +54,8 @@ way, and prefer what is still open or still matters today over what came and wen
 
 - **Slack**: direct messages to the user; mentions of the user; threads they posted in that have new
   replies; the channels listed in the profile. Use the user's Slack ID from the profile for searches.
+  If the profile has only a handle, a name or an email, find the ID with the Slack user search first, and
+  make sure that it is the same person.
   Open each promising thread and read it to the last message.
 - **Gmail**: mail addressed to the user in the window, unread first. Skip newsletters, marketing and
   automated noise, but keep automated mail that carries a real ask (access reviews, audit requests,
