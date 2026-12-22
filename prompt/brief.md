@@ -36,7 +36,7 @@ Before you gather items, answer for yourself:
 2. What are their top five to seven streams of work right now? Rank them from the evidence (meetings
    they run, PRs they author, threads they drive, tasks assigned to them), not only from the profile.
    You will show this ranking in `priorities`.
-3. What fixed duties do they own (on-call, release, sustenance sync)? These count even when nobody asks.
+3. What fixed duties do they own (on-call, release, maintenance sync)? These count even when nobody asks.
 
 ## Step 2: Scan every source, in parallel
 
@@ -94,7 +94,7 @@ Drop a candidate, or move it to updates, when any of these is true:
 - It is tied to a meeting or deadline that has already passed.
 - It went to a big group or list and does not name the user (this can still be an update).
 
-Never drop an owned duty (on-call, sustenance sync, release) only because nobody asked.
+Never drop an owned duty (on-call, maintenance sync, release) only because nobody asked.
 
 ## Step 4: Verify each to-do with the `todo-verifier` agent
 
@@ -123,7 +123,7 @@ move forward does not belong here.
 
 **priorities** (five to seven, most important first): the user's top streams of work right now, from
 Step 1, settled after you have seen every source. Each has a `title` that names the stream and its
-goal ("Sustenance clean-up: land the SCTV removal PRs"), a `status` (one sentence: where it stands, with
+goal ("Search clean-up: land the old index removal PRs"), a `status` (one sentence: where it stands, with
 numbers when you have them), and a `next_step` (one sentence: the single most useful thing to do next).
 Add `source_url` and `source_name` when one page tracks the stream (a Notion hub, an epic, a doc). These
 are streams of work, not single tasks; the to-dos and in-progress items below are the pieces. Give each
@@ -140,8 +140,8 @@ now. Set `emphasis: true` on the one or two most urgent. Give each a `cta_label`
 
 **in_progress** (up to twelve, most important first): work the user owns that is under way and needs
 them to carry it on: their open PRs, their assigned tasks, docs they are writing, fixes they promised.
-For each, give the project `label`, a `title` that names the work ("Remove the SCTV meta groups,
-sharechat-dashboard"), a `stage`, a short `state` in plain words (40 characters at most), and a
+For each, give the project `label`, a `title` that names the work ("Remove the old search filters,
+web-app"), a `stage`, a short `state` in plain words (40 characters at most), and a
 `next_step` (one sentence), and a `cta_label` and a `cta_prompt` (see Claude prompts). Stages:
 - `ready`: nothing blocks the user: approved and ready to merge, merged and ready to deploy.
 - `blocked`: failing checks, merge conflicts, or changes requested from the user.
@@ -156,8 +156,8 @@ someone else will benefit from it.
 When fewer than six to-dos pass verification, fill the gap from in-progress work: take the `ready` and
 `waiting` items whose next step is one action the user can do today (merge and deploy an approved PR,
 ask a named person for an approval, rebase to clear conflicts) and that matter most to the top
-priorities. Write each as a to-do that names the action and the person ("Ask Kumail for the code-owner
-approval on the group chatroom PR"), and remove it from `in_progress`. Never invent an action to reach
+priorities. Write each as a to-do that names the action and the person ("Ask Ravi for the code-owner
+approval on the checkout flag PR"), and remove it from `in_progress`. Never invent an action to reach
 six.
 
 **updates** (five to ten, most relevant first): things the user would learn from and would otherwise
@@ -190,7 +190,7 @@ example `https://app.slack.com/client`, `https://mail.google.com/mail/u/0/#inbox
   If you have no such URL for an item, drop the item.
 - A `source_url` appears in only one of push_forward, todos, in_progress and updates. If two items are
   the same work or the same news, keep one. A priority may share a URL with an item in another section.
-- Each `label` is a short project or area name ("Config service", "ITGC audit", "On-call").
+- Each `label` is a short project or area name ("Search service", "Access audit", "On-call").
 - Title: short, names the next action given the current state. Body: adds what the title does not say.
 - Never invent who said what. Attribute only what the source shows, to the person who wrote it.
 - Use first names. Never show Slack user IDs or channel IDs.
@@ -218,5 +218,5 @@ this brief. Write the request that gets the most useful work from it:
 
 Every `cta_prompt`: first person, self-contained, names the subject, the people and what you already
 know, under 400 characters, no URLs (the page adds the source link). Every `cta_label`: two to four
-words, verb first ("Draft the reply", "Plan the deploy", "Nudge Kumail"). If you leave a prompt out,
+words, verb first ("Draft the reply", "Plan the deploy", "Nudge Ravi"). If you leave a prompt out,
 the page uses a generic one.
