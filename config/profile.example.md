@@ -8,7 +8,7 @@ Keep it short and true. Update it when your projects change.
 - Name: Your Name
 - Role: Backend engineer
 - Team: Team X
-- Work: build and run Go services, review PRs, plan releases
+- Work: build features, answer the team on Slack, run planning meetings
 - Time zone: Asia/Kolkata
 - Tools: Slack, Gmail, GitHub, Notion, Google Drive, Google Calendar
 - Slack handle: @your-handle

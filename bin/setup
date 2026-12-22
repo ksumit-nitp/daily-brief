@@ -18,7 +18,7 @@ FIELDS = [
     ("Name", "Your name", "", True),
     ("Role", "Your role", "for example: Backend engineer", True),
     ("Team", "Your team", "for example: Payments", False),
-    ("Work", "What sort of work do you do", "for example: build Go APIs, review PRs, run releases", True),
+    ("Work", "What sort of work do you do", "for example: build features, answer the team on Slack, run planning meetings", True),
     ("Time zone", "Your time zone", "", True),
     ("Email", "Your work email", "", False),
     ("Tools", "Which of these do you use", ", ".join(TOOLS), True),

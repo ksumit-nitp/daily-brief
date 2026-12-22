@@ -38,9 +38,18 @@ Before you gather items, answer for yourself:
    You will show this ranking in `priorities`.
 3. What fixed duties do they own (on-call, release, maintenance sync)? These count even when nobody asks.
 
-Fit the brief to the user's `Role` and `Work`. Pull requests are only one kind of work: for a user who
-does not write code, documents, tickets, designs, analyses and promises in messages are the work in
-progress, and the stages below apply to them in the same way.
+Three kinds of work count equally:
+
+- **Building**: features, fixes, documents, designs, analyses, tickets.
+- **Replying**: answers, decisions, reviews and unblocking that people wait for in Slack, email and
+  comments.
+- **Meetings**: preparing and running them, and the follow-ups after them (notes to send, decisions to
+  record, action items the user took).
+
+Search for all three every day. Rank an item by who waits, how soon and what it holds up, never by its
+kind: a reply that unblocks a team can rank above a PR, and prep for a review the user runs can rank
+above both. Use the profile's `Role` and `Work` to judge what matters to this user, not to leave out a
+kind. The stages below apply to a document or a meeting plan in the same way as to a PR.
 
 ## Step 2: Scan every source, in parallel
 
@@ -71,7 +80,8 @@ way, and prefer what is still open or still matters today over what came and wen
 - **Calendar**: if a calendar tool is available (for example a Google Calendar connector), read today
   and tomorrow. If no calendar tool works, set `day.calendar_connected` to false, leave `day.events`
   empty, and add a line to `gaps`. Meetings the user organises or presents at today or tomorrow can
-  give a prep to-do.
+  give a prep to-do. For meetings in the scan window, look for notes, recaps and threads, and find the
+  follow-ups that the user owes.
 - **The user's own work in progress** (for `in_progress` and `priorities`). Look past the scan window
   here, up to two weeks back, because ongoing work does not restart each day:
   - all the user's open PRs, drafts included (`gh search prs --author=@me --state=open --limit 50`), and
@@ -100,7 +110,8 @@ Drop a candidate, or move it to updates, when any of these is true:
 - It was resolved in another tool (asked in Slack, done in GitHub).
 - It began before the scan window and nobody has touched it for more than three days. Anything that
   began inside the window is new to the user, however many days old it is.
-- It is tied to a meeting or deadline that has already passed.
+- It is prep for a meeting that is over, or it is tied to a deadline that has passed and nobody still needs
+  it. A follow-up that the user owes from a past meeting stays open until it is done.
 - It went to a big group or list and does not name the user (this can still be an update).
 
 Never drop an owned duty (on-call, maintenance sync, release) only because nobody asked.
@@ -116,8 +127,9 @@ candidates.
 
 ## Step 5: Choose and write
 
-Weight every choice by the user's top projects. A small change on a top project beats a big change on a
-side topic. Work items only; no personal or social items.
+Weight every choice by the user's top projects and by who waits for the user. A small change on a top
+project beats a big change on a side topic. Before you finish, check that building, replying and
+meetings each got a fair look. If one has no item, it must be because you searched and found none. Work items only; no personal or social items.
 
 **greeting**: one or two sentences about the shape of the day, like a friend who has seen their
 calendar. Warm and a little playful. No items, no project names, no urgency, no "let's dive in".
@@ -140,7 +152,7 @@ a `cta_label` and a `cta_prompt` (see Claude prompts).
 
 **todos** (aim for six to ten, ranked by impact): discrete actions where someone is waiting on the user
 or a deadline is near: replies owed, reviews requested, sign-offs and access reviews, answers promised,
-prep for a meeting they run, owned duties that need a step today. Search widely before you settle: a
+prep for a meeting they run, follow-ups they owe from a meeting, owned duties that need a step today. Search widely before you settle: a
 short list usually means the search stopped early. Every to-do still needs a verifier `KEEP`; never pad
 with weak items to reach a number. Each title names the action and the person ("Reply to Asha on the
 rollout plan"). The body (one or two short sentences) says what they are waiting for and why it matters
@@ -148,7 +160,7 @@ now. Set `emphasis: true` on the one or two most urgent. Give each a `cta_label`
 (see Claude prompts).
 
 **in_progress** (up to twelve, most important first): work the user owns that is under way and needs
-them to carry it on: their open PRs, their assigned tasks, docs they are writing, fixes they promised.
+them to carry it on: their open PRs, their assigned tasks, docs they are writing, meetings they are planning, fixes they promised.
 For each, give the project `label`, a `title` that names the work ("Remove the old search filters,
 web-app"), a `stage`, a short `state` in plain words (40 characters at most), and a
 `next_step` (one sentence), and a `cta_label` and a `cta_prompt` (see Claude prompts). Stages:
