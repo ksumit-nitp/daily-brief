@@ -1,16 +1,22 @@
 # Profile
 
-Copy this file to `config/profile.md` and fill it in. The agent reads it on every run.
+An example of `config/profile.md`. `daily-brief setup` asks questions and writes that file for you.
 Keep it short and true. Update it when your projects change.
 
 ## Me
 
 - Name: Your Name
-- Role: Backend engineer, Team X
+- Role: Backend engineer
+- Team: Team X
+- Work: build features, answer the team on Slack, run planning meetings
 - Time zone: Asia/Kolkata
+- Tools: Slack, Gmail, GitHub, Notion, Google Drive, Google Calendar
+- Meeting notes: ~/meetings, Google Drive
+- Slack handle: @your-handle
 - Slack user ID: U00000000 (workspace: example.slack.com)
 - GitHub login: your-login (organisation: ExampleOrg)
 - Email: you@example.com
+- Deploy confirmation: DeployBot in Slack, release notes in Notion, GitHub Actions
 
 ## Top projects (most important first)
 

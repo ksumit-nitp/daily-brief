@@ -100,10 +100,19 @@ else
   SINCE="$(date -v-"${BACK}"d '+%Y-%m-%d') 09:00 $(date +%Z)"
 fi
 
+if [ ! -f "$ROOT/config/profile.md" ] && [ -t 0 ]; then
+  "$ROOT/bin/setup"
+fi
+if [ ! -f "$ROOT/config/profile.md" ]; then
+  log "There is no profile. Run: daily-brief setup. Then run: daily-brief"
+  notify "Set up your profile first. Run: daily-brief setup. Then run: daily-brief"
+  exit 1
+fi
+
 {
   cat "$ROOT/prompt/brief.md"
   printf '\n\n# Profile\n\n'
-  if [ -f "$ROOT/config/profile.md" ]; then cat "$ROOT/config/profile.md"; else cat "$ROOT/config/profile.example.md"; fi
+  cat "$ROOT/config/profile.md"
   printf '\n\n# Run context\n\n'
   printf -- '- Now: %s (%s)\n' "$(date '+%A %Y-%m-%d %H:%M %Z')" "$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
   printf -- '- Scan window starts: %s\n' "$SINCE"
@@ -119,6 +128,16 @@ print(json.dumps({"todo-verifier": {
     "model": sys.argv[2],
 }}))
 PY
+
+NOTES_DIRS=()
+while IFS= read -r place; do
+  case "$place" in
+    "~/"*) place="$HOME/${place#\~/}" ;;
+    /*) ;;
+    *) continue ;;
+  esac
+  if [ -d "$place" ]; then NOTES_DIRS+=(--add-dir "$place"); else log "The meeting notes folder $place does not exist."; fi
+done < <(sed -n 's/^- Meeting notes:[[:space:]]*//p' "$ROOT/config/profile.md" | tr ',' '\n' | sed 's/^ *//; s/ *$//')
 
 DENY=()
 while IFS= read -r line; do
@@ -154,6 +173,7 @@ for attempt in $(seq 1 "$ATTEMPTS"); do
       --permission-mode auto \
       --tools "Read,Grep,Glob,Bash,Agent,ToolSearch" \
       --disallowedTools "${DENY[@]}" \
+      ${NOTES_DIRS[@]+"${NOTES_DIRS[@]}"} \
       --agents "$OUT/agents.json" \
       --json-schema "$(cat "$ROOT/schema/brief.schema.json")" \
       --output-format json \

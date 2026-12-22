@@ -1,0 +1,247 @@
+#!/usr/bin/env python3
+"""Ask who the user is and what they work on, and write config/profile.md.
+
+Usage: setup    (run it again at any time; Enter keeps the current answer)
+"""
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+PROFILE = os.environ.get("BRIEF_PROFILE") or os.path.join(ROOT, "config", "profile.md")
+TOOLS = ["Slack", "Gmail", "GitHub", "Notion", "Google Drive", "Google Calendar"]
+PRIVATE_FOLDERS = ["~/Documents", "~/Desktop", "~/Downloads", "~/Library/Mobile Documents"]
+INTRO = "# Profile\n\nThe agent reads this file on every run. To change it, edit it or run `daily-brief setup`.\n"
+
+FIELDS = [
+    ("Name", "Your name", "", True),
+    ("Role", "Your role", "for example: Backend engineer", True),
+    ("Team", "Your team", "for example: Payments", False),
+    ("Work", "What sort of work do you do", "for example: build features, answer the team on Slack, run planning meetings", True),
+    ("Time zone", "Your time zone", "", True),
+    ("Email", "Your work email", "", False),
+    ("Tools", "Which of these do you use", ", ".join(TOOLS), True),
+    ("Meeting notes", "Where are your meeting transcripts and summaries",
+     "folders or tools, with commas between them, for example: ~/meetings, Google Drive. Empty: none", False),
+    ("Slack handle", "Your Slack handle", "for example: @asha", False),
+    ("Slack user ID", "Your Slack member ID", "Slack profile > three dots > Copy member ID. Empty: the agent finds it", False),
+    ("GitHub login", "Your GitHub login", "", False),
+    ("Deploy confirmation", "Where can the brief confirm that your work is deployed",
+     "for example: DeployBot in Slack, #checkout-deploys, release notes in Notion, GitHub Actions. Empty: none", False),
+]
+
+SECTIONS = [
+    ("Top projects (most important first)", "Your top projects, most important first", "Checkout: move all traffic to the new API", True),
+    ("Where my work is tracked", "Where your work is tracked (boards, task databases)", "Team tasks: https://www.notion.so/...", False),
+    ("Owned duties", "Duties that you own", "On-call for checkout, weekdays", False),
+    ("People I work with", "People you work with, and how", "Asha: my manager", False),
+    ("Slack channels to watch", "Slack channels to watch", "#checkout-alerts", False),
+    ("Ignore", "Things that the brief must ignore", "Automated digests from tool Z", False),
+]
+
+
+def run(*command):
+    try:
+        done = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    return done.stdout.decode("utf-8", "replace").strip() if done.returncode == 0 else ""
+
+
+def detect():
+    zone = os.path.realpath("/etc/localtime").partition("zoneinfo/")[2]
+    return {
+        "Name": run("git", "config", "--global", "user.name"),
+        "Email": run("git", "config", "--global", "user.email"),
+        "GitHub login": run("gh", "api", "user", "--jq", ".login"),
+        "Time zone": zone,
+        "Tools": ", ".join(TOOLS),
+        "Meeting notes": "~/meetings" if os.path.isdir(os.path.expanduser("~/meetings")) else "",
+    }
+
+
+def split_sections(text):
+    """Return the text before the first '## ' heading, and a list of [heading, body]."""
+    parts = re.split(r"^## +(.+?)[ \t]*\n", text, flags=re.M)
+    return parts[0], [[parts[i], parts[i + 1]] for i in range(1, len(parts), 2)]
+
+
+def join_sections(intro, sections):
+    return intro + "".join("## {}\n{}".format(heading, body) for heading, body in sections)
+
+
+def field_pattern(key):
+    return re.compile(r"^- " + re.escape(key) + r":[ \t]*(.*(?:\n[ \t]+\S.*)*)", re.M)
+
+
+def get_field(body, key):
+    match = field_pattern(key).search(body)
+    return " ".join(match.group(1).split()) if match else ""
+
+
+def set_field(body, key, value):
+    line = "- {}: {}".format(key, value) if value else ""
+    pattern = field_pattern(key)
+    if pattern.search(body):
+        return pattern.sub(lambda _: line, body, count=1)
+    if not line:
+        return body
+    kept = body.rstrip("\n")
+    return "{}\n{}\n\n".format(kept or "", line) if kept else "\n{}\n\n".format(line)
+
+
+def folder_error(place):
+    path = os.path.realpath(os.path.expanduser(place))
+    if not os.path.isdir(path):
+        return "There is no folder {}.".format(place)
+    for private in PRIVATE_FOLDERS:
+        root = os.path.realpath(os.path.expanduser(private))
+        if path == root or path.startswith(root + os.sep):
+            return "macOS does not let the weekday brief read {}. Use a folder outside {}.".format(place, private)
+    return ""
+
+
+def clean(key, value):
+    """Return (value, error)."""
+    value = " ".join(value.split())
+    if not value:
+        return "", ""
+    if key == "Slack user ID":
+        value = value.upper()
+        if not re.match(r"^[UW][A-Z0-9]{6,}$", value):
+            return "", "A member ID starts with U or W, for example U01ABCDEF."
+    if key == "Slack handle":
+        value = "@" + value.lstrip("@")
+    if key == "GitHub login":
+        value = value.lstrip("@")
+    if key == "Email" and not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", value):
+        return "", "This is not an email address."
+    if key == "Meeting notes":
+        places = [place.strip() for place in value.split(",") if place.strip()]
+        for place in places:
+            error = folder_error(place) if place[0] in "~/" else ""
+            if error:
+                return "", error
+        value = ", ".join(places)
+    if key == "Tools":
+        names = {tool.lower(): tool for tool in TOOLS}
+        names.update({"drive": "Google Drive", "calendar": "Google Calendar"})
+        given = [part.strip().lower() for part in value.split(",") if part.strip()]
+        unknown = [part for part in given if part not in names]
+        if unknown:
+            return "", "Not supported: {}. Use names from the list.".format(", ".join(unknown))
+        chosen = {names[part] for part in given}
+        value = ", ".join(tool for tool in TOOLS if tool in chosen)
+    return value, ""
+
+
+def ask_field(key, question, hint, required, current):
+    if hint:
+        print("  ({})".format(hint))
+    while True:
+        typed = input("{}{}: ".format(question, " [{}]".format(current) if current else "")).strip()
+        if not typed and (current or not required):
+            return current
+        if typed == "-" and not required:
+            return ""
+        value, error = clean(key, typed)
+        if value:
+            return value
+        print("  " + (error or "This answer is necessary."))
+
+
+def read_items():
+    items = []
+    while True:
+        item = " ".join(input("  > ").split())
+        if not item:
+            return items
+        items.append(re.sub(r"^(?:[-*]|\d+\.)\s+", "", item))
+
+
+def ask_section(question, example, numbered, body):
+    print("\n{}".format(question))
+    adding = False
+    if body.strip():
+        print("\n".join("    " + line for line in body.strip().splitlines()))
+        choice = input("Enter keeps this, a adds to it, r replaces it: ").strip().lower()
+        if choice not in ("a", "r"):
+            return body
+        adding = choice == "a"
+    print("  One on each line. An empty line ends the list. For example: {}".format(example))
+    items = read_items()
+    if not items:
+        return body
+    first = len(re.findall(r"^\d+\.", body, re.M)) + 1 if adding else 1
+    lines = ["{} {}".format("{}.".format(first + i) if numbered else "-", item) for i, item in enumerate(items)]
+    before = body.rstrip("\n") if adding else ""
+    return before + "\n" + "\n".join(lines) + "\n\n"
+
+
+def interview(text, found):
+    intro, sections = split_sections(text) if text.strip() else (INTRO + "\n", [])
+    bodies = {heading: body for heading, body in sections}
+    me = bodies.get("Me", "")
+    tools = ""
+    for key, question, hint, required in FIELDS:
+        if key.startswith("Slack") and "Slack" not in tools or key == "GitHub login" and "GitHub" not in tools:
+            continue
+        saved = get_field(me, key)
+        answer = ask_field(key, question, hint, required, saved or found.get(key, ""))
+        if answer != saved:
+            me = set_field(me, key, answer)
+        if key == "Tools":
+            tools = answer
+    bodies["Me"] = me
+    for heading, question, example, numbered in SECTIONS:
+        if heading == "Slack channels to watch" and "Slack" not in tools:
+            continue
+        body = ask_section(question, example, numbered, bodies.get(heading, ""))
+        if body.strip():
+            bodies[heading] = body
+    old = [heading for heading, _ in sections]
+    new = [heading for heading in ["Me"] + [s[0] for s in SECTIONS] if heading in bodies and heading not in old]
+    ordered = old + new
+    for heading in ordered[:-1]:
+        bodies[heading] = bodies[heading].rstrip("\n") + "\n\n"
+    bodies[ordered[-1]] = bodies[ordered[-1]].rstrip("\n") + "\n"
+    return join_sections(intro, [(heading, bodies[heading]) for heading in ordered])
+
+
+def save(path, text):
+    if os.path.exists(path):
+        shutil.copy2(path, path + ".bak")
+    temporary = path + ".tmp"
+    with open(os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as out:
+        out.write(text)
+    os.replace(temporary, path)
+
+
+def main():
+    text = ""
+    if os.path.exists(PROFILE):
+        with open(PROFILE, encoding="utf-8") as source:
+            text = source.read()
+    print("Set up your daily brief. Enter keeps the value in [ ]. Type - to clear an optional answer.")
+    print("The answers stay in {}, which is not in git.\n".format(PROFILE))
+    try:
+        result = interview(text, detect())
+        if result == text:
+            print("\nNo changes.")
+            return 0
+        print("\n" + result)
+        if input("Save this profile? [Y/n] ").strip().lower() not in ("", "y", "yes"):
+            print("Not saved.")
+            return 1
+    except (EOFError, KeyboardInterrupt):
+        print("\nNot saved.")
+        return 1
+    save(PROFILE, result)
+    print("Saved {}.".format(PROFILE))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
