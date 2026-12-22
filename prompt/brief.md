@@ -77,10 +77,11 @@ way, and prefer what is still open or still matters today over what came and wen
 - **Notion**: pages and comments that mention the user or that changed in their projects; tasks
   assigned to them.
 - **Google Drive**: docs shared with the user or commented on in the window, when they tie to a project.
-- **Calendar**: if a calendar tool is available (for example a Google Calendar connector), read today
-  and tomorrow. If no calendar tool works, set `day.calendar_connected` to false, leave `day.events`
+- **Calendar**: if a calendar tool is available (for example a Google Calendar connector), read today,
+  tomorrow and the next working day. If no calendar tool works, set `day.calendar_connected` to false, leave `day.events`
   empty, and add a line to `gaps`. Meetings the user organises or presents at today or tomorrow can
-  give a prep to-do. For meetings in the scan window, look for notes, recaps and threads, and find the
+  give a prep to-do. When today's meetings are over, prepare the user for the next working day: give
+  prep to-dos for the meetings they run or present at then, and name the day. For meetings in the scan window, look for notes, recaps and threads, and find the
   follow-ups that the user owes.
 - **Meeting notes**: if the profile has a `Meeting notes` line, read the transcripts and summaries of the
   meetings in the scan window from each place it names, even if `Tools` does not name it. In a folder,
@@ -125,6 +126,12 @@ Drop a candidate, or move it to updates, when any of these is true:
 
 Never drop an owned duty (on-call, maintenance sync, release) only because nobody asked.
 
+Never drop these because they are old or small:
+
+- The user's own approved PR that is still open. If an approved PR must wait for something, say what.
+- A direct request to the user, by name or in a direct message, that they have not answered or done. When
+  it is about work that is already in the brief, name the request in that item's `next_step` or body.
+
 ## Step 4: Verify each to-do with the `todo-verifier` agent
 
 For every to-do candidate, call the Agent tool with `subagent_type: "todo-verifier"`. Send all calls in
@@ -168,7 +175,8 @@ rollout plan"). The body (one or two short sentences) says what they are waiting
 now. Set `emphasis: true` on the one or two most urgent. Give each a `cta_label` and a `cta_prompt`
 (see Claude prompts).
 
-**in_progress** (up to twelve, most important first): work the user owns that is under way and needs
+**in_progress** (up to twelve, most important first; when approved PRs do not all fit, put those with the
+same next step in one item and name each repo and PR number): work the user owns that is under way and needs
 them to carry it on: their open PRs, their assigned tasks, docs they are writing, meetings they are planning, fixes they promised.
 For each, give the project `label`, a `title` that names the work ("Remove the old search filters,
 web-app"), a `stage`, a short `state` in plain words (40 characters at most), and a
