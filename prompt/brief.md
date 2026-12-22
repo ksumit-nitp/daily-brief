@@ -97,7 +97,8 @@ way, and prefer what is still open or still matters today over what came and wen
   - all the user's open PRs, drafts included (`gh search prs --author=@me --state=open --limit 50`), and
     for each the review decision, unresolved comments, checks and mergeability
     (`gh pr view <url> --json title,isDraft,reviewDecision,reviews,comments,statusCheckRollup,mergeable,updatedAt`);
-  - the user's PRs merged in the last week that may still need a deploy or a follow-up
+  - the user's PRs merged in the last 30 days that may still need a deploy or a follow-up, and every merged
+    but not deployed PR in the previous brief
     (`gh search prs --author=@me --merged --merged-at=">=<date>"`);
   - tasks assigned to the user that are not done, in the Notion task databases named in the profile;
   - the user's own Slack messages and emails where they promised work ("I'll", "will do", "on it",
@@ -128,7 +129,11 @@ Never drop an owned duty (on-call, maintenance sync, release) only because nobod
 
 Never drop these because they are old or small:
 
-- The user's own approved PR that is still open. If an approved PR must wait for something, say what.
+- The user's own PR that is approved but not merged, or merged but not deployed. It stays until it is live.
+  If it must wait for something, say what. Look for proof of the deploy in deploy messages, the ticket,
+  the PR and its comments, or a deploy tool if you have one. A merge is not proof. If you find no proof,
+  write "Merged, deploy not confirmed" as the `state`. Leave out a merged PR that needs no deploy (docs,
+  tests, a repo that deploys on merge).
 - A direct request to the user, by name or in a direct message, that they have not answered or done. When
   it is about work that is already in the brief, name the request in that item's `next_step` or body.
 
@@ -175,8 +180,8 @@ rollout plan"). The body (one or two short sentences) says what they are waiting
 now. Set `emphasis: true` on the one or two most urgent. Give each a `cta_label` and a `cta_prompt`
 (see Claude prompts).
 
-**in_progress** (up to twelve, most important first; when approved PRs do not all fit, put those with the
-same next step in one item and name each repo and PR number): work the user owns that is under way and needs
+**in_progress** (up to twelve, most important first; when approved or undeployed PRs do not all fit, put
+those with the same next step in one item and name each repo and PR number): work the user owns that is under way and needs
 them to carry it on: their open PRs, their assigned tasks, docs they are writing, meetings they are planning, fixes they promised.
 For each, give the project `label`, a `title` that names the work ("Remove the old search filters,
 web-app"), a `stage`, a short `state` in plain words (40 characters at most), and a
