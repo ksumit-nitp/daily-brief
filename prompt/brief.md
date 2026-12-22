@@ -97,9 +97,11 @@ way, and prefer what is still open or still matters today over what came and wen
   - all the user's open PRs, drafts included (`gh search prs --author=@me --state=open --limit 50`), and
     for each the review decision, unresolved comments, checks and mergeability
     (`gh pr view <url> --json title,isDraft,reviewDecision,reviews,comments,statusCheckRollup,mergeable,updatedAt`);
-  - the user's PRs merged in the last week, only when a message, a ticket or the PR says that a deploy or a
-    follow-up is still to do. Do not try to confirm if a merged PR is deployed, and do not guess
-    (`gh search prs --author=@me --merged --merged-at=">=<date>"`);
+  - the user's PRs merged in the last week (`gh search prs --author=@me --merged --merged-at=">=<date>"`).
+    If the user has Slack, do one quick search for each service, for deploy messages after the merge. Keep
+    the PR only when a message, a ticket or the PR clearly says that the deploy or a follow-up is still to
+    do, or that the deploy is paused or failed. If a message says that it is deployed, or if nothing is
+    clear, leave it out. Do not search further, and do not guess;
   - tasks assigned to the user that are not done, in the Notion task databases named in the profile;
   - the user's own Slack messages and emails where they promised work ("I'll", "will do", "on it",
     "let me check", "I will raise a PR") and the work is not done yet;
