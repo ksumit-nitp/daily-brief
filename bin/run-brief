@@ -129,13 +129,6 @@ print(json.dumps({"todo-verifier": {
 }}))
 PY
 
-DENY=()
-while IFS= read -r line; do
-  line="${line%%#*}"
-  line="$(printf '%s' "$line" | tr -d '[:space:]')"
-  [ -n "$line" ] && DENY+=("$line")
-done <"$ROOT/config/deny-tools.txt"
-
 NOTES_DIRS=()
 while IFS= read -r place; do
   case "$place" in
@@ -145,6 +138,13 @@ while IFS= read -r place; do
   esac
   if [ -d "$place" ]; then NOTES_DIRS+=(--add-dir "$place"); else log "The meeting notes folder $place does not exist."; fi
 done < <(sed -n 's/^- Meeting notes:[[:space:]]*//p' "$ROOT/config/profile.md" | tr ',' '\n' | sed 's/^ *//; s/ *$//')
+
+DENY=()
+while IFS= read -r line; do
+  line="${line%%#*}"
+  line="$(printf '%s' "$line" | tr -d '[:space:]')"
+  [ -n "$line" ] && DENY+=("$line")
+done <"$ROOT/config/deny-tools.txt"
 
 extract() {
   python3 - "$OUT/run.json" "$OUT/brief.json" <<'PY'
