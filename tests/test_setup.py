@@ -86,6 +86,12 @@ class SetupTest(unittest.TestCase):
         self.assertNotIn("Slack", got)
         self.assertNotIn("GitHub", got)
 
+    def test_check_names_what_is_missing(self):
+        self.assertEqual(setup.profile_error(OLD), "")
+        self.assertIn("no profile", setup.profile_error(""))
+        self.assertIn("no Role", setup.profile_error(OLD.replace("- Role: Engineer\n", "")))
+        self.assertIn("still the example", setup.profile_error(OLD.replace("Name: Asha", "Name: Your Name")))
+
     def test_rejects_bad_values(self):
         for key, value in (("Slack user ID", "asha"), ("Email", "asha"), ("Tools", "Jira")):
             value, error = setup.clean(key, value)

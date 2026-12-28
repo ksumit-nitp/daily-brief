@@ -61,7 +61,7 @@ All output stays on your Mac, in `out/YYYY-MM-DD/`:
 
 1. Put this folder outside `~/Documents`, `~/Desktop` and `~/Downloads`, for example in `~/work`.
    macOS does not let a background job read those folders, and it does not ask for permission.
-2. Install the weekday popup and the `daily-brief` command. The popup does not ask before the time
+2. Install the `daily-brief` command and the weekday popup. The popup does not ask before the time
    that you give (the default is 09:30):
 
    ```bash
@@ -69,10 +69,10 @@ All output stays on your Mac, in `out/YYYY-MM-DD/`:
    ```
 
    The command goes in `~/.local/bin`. That folder must be in your `PATH`.
-3. Answer the setup questions. `bin/install` asks them if you have no profile. They are about your name,
-   role, team, sort of work, tools, Slack handle, projects, people and channels. The setup finds your name,
-   email, GitHub login and time zone, and you can correct them. To change an answer later, run
-   `daily-brief setup`. Enter keeps the current answer.
+3. Answer the setup questions. `bin/install` asks them if you have no profile, and starts the weekday popup
+   only after the profile is saved. They are about your name, role, team, sort of work, tools, Slack
+   handle, projects, people and channels. The setup finds your name, email, GitHub login and time zone, and
+   you can correct them. To change an answer later, run `daily-brief setup`. Enter keeps the current answer.
 4. Make a brief now, to test the setup:
 
    ```bash
@@ -164,7 +164,7 @@ After a change to the prompt, run `daily-brief new` and compare the new brief wi
 
 | Problem | Do this |
 | --- | --- |
-| No popup in the morning | Run `daily-brief info`. The popup does not show before its time, at the weekend, in away mode, while the screen is locked, or after you answered it today. |
+| No popup in the morning | Run `daily-brief info`. The popup does not show without a profile, before its time, at the weekend, in away mode, while the screen is locked, or after you answered it today. |
 | No brief after **Start now** | Run `daily-brief info`, then `daily-brief logs`. |
 | `out/launchd.log` shows `Operation not permitted` | The folder is in `~/Documents`, `~/Desktop` or `~/Downloads`. macOS stops the job there. Move the folder, for example to `~/work`, and run `bin/install` again from the new place. |
 | "Your day" says the calendar is not connected | Connect the Google Calendar connector in claude.ai, then run `daily-brief new`. |

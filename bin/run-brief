@@ -79,6 +79,15 @@ if [ -f "$AWAY_FILE" ]; then
   [[ "$DAY" > "$AWAY_UNTIL" ]] && rm -f "$AWAY_FILE"
 fi
 
+if [ -t 0 ] && ! "$ROOT/bin/setup" --check 2>/dev/null; then
+  "$ROOT/bin/setup"
+fi
+if ! PROBLEM="$("$ROOT/bin/setup" --check 2>&1)"; then
+  log "$PROBLEM Run: daily-brief setup. Then run: daily-brief"
+  notify "Set up your profile first. Run: daily-brief setup. Then run: daily-brief"
+  exit 1
+fi
+
 LOCK="$ROOT/out/.lock"
 if ! mkdir "$LOCK" 2>/dev/null; then
   log "Another run holds $LOCK. Stopping."
@@ -98,15 +107,6 @@ else
   BACK=1
   [ "$(date +%u)" = 1 ] && BACK=3
   SINCE="$(date -v-"${BACK}"d '+%Y-%m-%d') 09:00 $(date +%Z)"
-fi
-
-if [ ! -f "$ROOT/config/profile.md" ] && [ -t 0 ]; then
-  "$ROOT/bin/setup"
-fi
-if [ ! -f "$ROOT/config/profile.md" ]; then
-  log "There is no profile. Run: daily-brief setup. Then run: daily-brief"
-  notify "Set up your profile first. Run: daily-brief setup. Then run: daily-brief"
-  exit 1
 fi
 
 {

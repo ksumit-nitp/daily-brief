@@ -13,6 +13,7 @@ DAY="$(date +%F)"
 ANSWER_FILE="$ROOT/out/.answer"
 LATER_FILE="$ROOT/out/.ask-after"
 AWAY_FILE="$ROOT/out/.away-until"
+NOTICE_FILE="$ROOT/out/.setup-notice"
 
 [ "$(date +%u)" -le 5 ] || exit 0
 [[ "$(date +%H:%M)" < "$ASK_FROM" ]] && exit 0
@@ -26,6 +27,15 @@ if [ -f "$LATER_FILE" ] && [ "$(date +%s)" -lt "$(cat "$LATER_FILE")" ]; then
   exit 0
 fi
 ioreg -n Root -d1 | grep -q '"CGSSessionScreenIsLocked"=Yes' && exit 0
+if ! PROBLEM="$("$ROOT/bin/setup" --check 2>&1)"; then
+  if [ "$(cat "$NOTICE_FILE" 2>/dev/null)" != "$DAY" ]; then
+    mkdir -p "$ROOT/out"
+    echo "$DAY" >"$NOTICE_FILE"
+    echo "$(date '+%F %H:%M') No popup: $PROBLEM Run: daily-brief setup" >&2
+    osascript -e 'display notification "Run: daily-brief setup" with title "Daily brief needs your profile"' >/dev/null 2>&1
+  fi
+  exit 0
+fi
 
 PREV="$(ls -1 "$ROOT"/out/20??-??-??/brief.json 2>/dev/null | grep -v "/$DAY/" | tail -1 || true)"
 if [ -n "$PREV" ]; then

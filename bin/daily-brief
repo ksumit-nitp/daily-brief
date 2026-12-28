@@ -72,6 +72,11 @@ away_status() {
   fi
 }
 
+profile_status() {
+  local problem
+  if problem="$("$ROOT/bin/setup" --check 2>&1)"; then echo "ready"; else echo "$problem Run: daily-brief setup"; fi
+}
+
 row() { printf '  %-52s %s\n' "$1" "$2"; }
 
 info() {
@@ -80,6 +85,7 @@ info() {
   echo
   echo "${BOLD}Status${PLAIN}"
   printf '  %-16s %s\n' "Today's brief" "$(today_status)"
+  printf '  %-16s %s\n' "Profile" "$(profile_status)"
   printf '  %-16s %s\n' "Weekday popup" "$(job_status)"
   printf '  %-16s %s\n' "Away mode" "$(away_status)"
   echo
