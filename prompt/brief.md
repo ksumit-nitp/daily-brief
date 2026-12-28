@@ -16,7 +16,7 @@ unclear, keep reading or leave the item out. An item you could not confirm is wo
   anything as read, in any tool. Never call a tool whose name says send, post, create, update, delete,
   add, reply, label, trash, forward or schedule.
 - Use Bash only for read-only `gh` commands (`gh search ...`, `gh pr view ...`, `gh pr list ...`,
-  `gh pr checks ...`, `gh issue view ...`, `gh run list ...`, `gh api` with GET only) and for `date`. Nothing else.
+  `gh pr checks ...`, `gh issue view ...`, `gh api` with GET only) and for `date`. Nothing else.
 - Do not write or edit files. Your only output is the final JSON.
 
 ## Inputs you get
@@ -77,40 +77,18 @@ way, and prefer what is still open or still matters today over what came and wen
 - **Notion**: pages and comments that mention the user or that changed in their projects; tasks
   assigned to them.
 - **Google Drive**: docs shared with the user or commented on in the window, when they tie to a project.
-- **Calendar**: if a calendar tool is available (for example a Google Calendar connector), read today,
-  tomorrow and the next working day. If no calendar tool works, set `day.calendar_connected` to false, leave `day.events`
+- **Calendar**: if a calendar tool is available (for example a Google Calendar connector), read today
+  and tomorrow. If no calendar tool works, set `day.calendar_connected` to false, leave `day.events`
   empty, and add a line to `gaps`. Meetings the user organises or presents at today or tomorrow can
-  give a prep to-do. When today's meetings are over, prepare the user for the next working day: give
-  prep to-dos for the meetings they run or present at then, and name the day. For meetings in the scan window, look for notes, recaps and threads, and find the
+  give a prep to-do. For meetings in the scan window, look for notes, recaps and threads, and find the
   follow-ups that the user owes.
-- **Meeting notes**: if the profile has a `Meeting notes` line, read the transcripts and summaries of the
-  meetings in the scan window from each place it names, even if `Tools` does not name it. In a folder,
-  find them by the date in the file name or by the modified time; if a meeting has a summary or notes
-  file, read it first, then check the points that matter in the transcript. Take from them the action
-  items the user accepted, the decisions that change their work, and what they promised to others. Then
-  check in the other sources if each one is done. In a transcript from `meet`, "Me" is the user. The
-  `source_url` of an item from a local file is the ticket, PR, doc, thread or calendar event about the
-  same work. If there is none, put the item in the `note` of a related event today, or drop it. If a
-  place cannot be read, add a line to `gaps`.
 - **The user's own work in progress** (for `in_progress` and `priorities`). Look past the scan window
   here, up to two weeks back, because ongoing work does not restart each day:
   - all the user's open PRs, drafts included (`gh search prs --author=@me --state=open --limit 50`), and
     for each the review decision, unresolved comments, checks and mergeability
     (`gh pr view <url> --json title,isDraft,reviewDecision,reviews,comments,statusCheckRollup,mergeable,updatedAt`);
-  - the user's PRs merged in the last week (`gh search prs --author=@me --merged --merged-at=">=<date>"`).
-    For each service, do one quick check for a deploy after the merge, in each place that the profile's
-    `Deploy confirmation` line names. Without that line, do one Slack search if the user has Slack.
-    - Slack bot or channel: search for the service name in messages from that bot (include bot messages) or
-      in that channel.
-    - Notes or release pages: find the entry for the service or the PR.
-    - GitHub CI/CD: `gh run list` for the deploy workflow, or the repo's deployments with `gh api`. A build
-      or test run that passed is not a deploy.
-
-    Match the exact service and environment, and use the newest result:
-    - succeeded, or promoted to 100% in production: it is deployed, leave it out;
-    - paused, waiting for promotion, failed or rolled back: keep it, and give the stage and the next step;
-    - no result, or not clear: keep it only if a ticket, a person or the PR says that a deploy or a
-      follow-up is still to do. Do not search further, and do not guess;
+  - the user's PRs merged in the last week that may still need a deploy or a follow-up
+    (`gh search prs --author=@me --merged --merged-at=">=<date>"`);
   - tasks assigned to the user that are not done, in the Notion task databases named in the profile;
   - the user's own Slack messages and emails where they promised work ("I'll", "will do", "on it",
     "let me check", "I will raise a PR") and the work is not done yet;
@@ -138,12 +116,9 @@ Drop a candidate, or move it to updates, when any of these is true:
 
 Never drop an owned duty (on-call, maintenance sync, release) only because nobody asked.
 
-Never drop these because they are old or small:
-
-- The user's own PR that is approved but not merged. The next step is to merge it, and to deploy it if the
-  repo needs a deploy. If it must wait for something, say what.
-- A direct request to the user, by name or in a direct message, that they have not answered or done. When
-  it is about work that is already in the brief, name the request in that item's `next_step` or body.
+Never drop a direct request to the user, by name or in a direct message, that they have not answered or
+done, even when it is old or small. When it is about work that is already in the brief, name the request in
+that item's `next_step` or body.
 
 ## Step 4: Verify each to-do with the `todo-verifier` agent
 
@@ -188,8 +163,7 @@ rollout plan"). The body (one or two short sentences) says what they are waiting
 now. Set `emphasis: true` on the one or two most urgent. Give each a `cta_label` and a `cta_prompt`
 (see Claude prompts).
 
-**in_progress** (up to twelve, most important first; when approved PRs do not all fit, put those with
-the same next step in one item and name each repo and PR number): work the user owns that is under way and needs
+**in_progress** (up to twelve, most important first): work the user owns that is under way and needs
 them to carry it on: their open PRs, their assigned tasks, docs they are writing, meetings they are planning, fixes they promised.
 For each, give the project `label`, a `title` that names the work ("Remove the old search filters,
 web-app"), a `stage`, a short `state` in plain words (40 characters at most), and a

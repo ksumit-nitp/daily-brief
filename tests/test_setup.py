@@ -1,7 +1,6 @@
 import importlib.machinery
 import importlib.util
 import os
-import tempfile
 import unittest
 from unittest import mock
 
@@ -44,7 +43,7 @@ def interview(text, answers):
 
 class SetupTest(unittest.TestCase):
     def test_new_profile(self):
-        got = interview("", ["", "Engineer", "Payments", "Build APIs", "", "", "", "", "asha", "u01abcdef", "", "DeployBot, GitHub Actions",
+        got = interview("", ["", "Engineer", "Payments", "Build APIs", "", "", "", "asha", "u01abcdef", "",
                              "Checkout: new API", "Search", "", "", "", "Ravi: owns search", "", "#pay", "", ""])
         self.assertEqual(got, setup.INTRO + """
 ## Me
@@ -59,7 +58,6 @@ class SetupTest(unittest.TestCase):
 - Slack handle: @asha
 - Slack user ID: U01ABCDEF
 - GitHub login: asha
-- Deploy confirmation: DeployBot, GitHub Actions
 
 ## Top projects (most important first)
 
@@ -76,24 +74,17 @@ class SetupTest(unittest.TestCase):
 """)
 
     def test_enter_keeps_everything(self):
-        self.assertEqual(interview(OLD, [""] * 18), OLD)
+        self.assertEqual(interview(OLD, [""] * 16), OLD)
 
     def test_edit_keeps_custom_text(self):
-        got = interview(OLD, ["", "Lead"] + [""] * 10 + ["a", "Search", ""] + [""] * 5)
+        got = interview(OLD, ["", "Lead"] + [""] * 8 + ["a", "Search", ""] + [""] * 5)
         self.assertEqual(got, OLD.replace("Role: Engineer", "Role: Lead").replace("new API\n", "new API\n\n2. Search\n".replace("\n\n", "\n")))
 
     def test_skips_questions_for_unused_tools(self):
-        got = interview("", ["", "PM", "", "Write specs", "", "", "gmail, calendar", "", "", "", "", "", "", ""])
+        got = interview("", ["", "PM", "", "Write specs", "", "", "gmail, calendar", "", "", "", "", ""])
         self.assertIn("- Tools: Gmail, Google Calendar\n", got)
         self.assertNotIn("Slack", got)
         self.assertNotIn("GitHub", got)
-
-    def test_meeting_notes_places(self):
-        with tempfile.TemporaryDirectory() as folder:
-            given = "{} , Google Drive".format(folder)
-            self.assertEqual(setup.clean("Meeting notes", given), ("{}, Google Drive".format(folder), ""))
-        for place in (folder, "~/Documents"):
-            self.assertTrue(setup.clean("Meeting notes", place)[1])
 
     def test_rejects_bad_values(self):
         for key, value in (("Slack user ID", "asha"), ("Email", "asha"), ("Tools", "Jira")):

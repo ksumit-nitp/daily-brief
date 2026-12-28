@@ -129,16 +129,6 @@ print(json.dumps({"todo-verifier": {
 }}))
 PY
 
-NOTES_DIRS=()
-while IFS= read -r place; do
-  case "$place" in
-    "~/"*) place="$HOME/${place#\~/}" ;;
-    /*) ;;
-    *) continue ;;
-  esac
-  if [ -d "$place" ]; then NOTES_DIRS+=(--add-dir "$place"); else log "The meeting notes folder $place does not exist."; fi
-done < <(sed -n 's/^- Meeting notes:[[:space:]]*//p' "$ROOT/config/profile.md" | tr ',' '\n' | sed 's/^ *//; s/ *$//')
-
 DENY=()
 while IFS= read -r line; do
   line="${line%%#*}"
@@ -173,7 +163,6 @@ for attempt in $(seq 1 "$ATTEMPTS"); do
       --permission-mode auto \
       --tools "Read,Grep,Glob,Bash,Agent,ToolSearch" \
       --disallowedTools "${DENY[@]}" \
-      ${NOTES_DIRS[@]+"${NOTES_DIRS[@]}"} \
       --agents "$OUT/agents.json" \
       --json-schema "$(cat "$ROOT/schema/brief.schema.json")" \
       --output-format json \
