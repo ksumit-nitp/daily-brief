@@ -47,9 +47,9 @@ All output stays on your Mac, in `out/YYYY-MM-DD/`:
 | --- | --- |
 | `index.html` | The brief |
 | `brief.json` | The data from the agent |
-| `run.json` | The full `claude -p` result (time, turns, tools that were refused) |
+| `run.json` | The time, turns, cost and refused tools of the run |
 | `run.log` | The log of the run |
-| `prompt.md` | The exact prompt that the agent received |
+| `prompt.md` | The exact prompt that the agent received, if `BRIEF_KEEP_RUN_FILES` is `1` |
 | `scan.json` | The scan window, in epoch seconds. The next brief starts at `until` |
 | `failed/` | The files of the last run that failed, until a run is good |
 
@@ -139,6 +139,7 @@ Copy `config/local.env.example` to `config/local.env` and change the values:
 | `BRIEF_OPEN` | `1` | Set to `0` to not open the browser |
 | `BRIEF_MAX_LOOKBACK_DAYS` | `14` | The longest window, in days, after a gap |
 | `BRIEF_LATER_MIN` | `60` | The minutes to wait before the popup asks again after **Later** |
+| `BRIEF_KEEP_RUN_FILES` | `0` | Set to `1` to keep the prompt, the full result and the Claude session of each run |
 
 ## Improve the brief
 
@@ -150,22 +151,34 @@ Copy `config/local.env.example` to `config/local.env` and change the values:
 | The fields of the brief | `schema/brief.schema.json`, then `bin/render.py` |
 | The design | `template/brief.css`, `template/brief.html`, `template/brief.js` |
 | The paintings | `paintings/catalog.json` |
-| Tools that the agent must never use | `config/deny-tools.txt` |
+| Tools that the agent can use | `config/allow-tools.txt` |
 
 After a change to the prompt, run `daily-brief new` and compare the new brief with the old one.
-`out/YYYY-MM-DD/prompt.md` shows the exact prompt of each run.
+To see the exact prompt of each run in `out/YYYY-MM-DD/prompt.md`, set `BRIEF_KEEP_RUN_FILES=1`.
 
 ## Safety
 
 - The agent runs in auto mode. Your organisation's settings ignore local allow rules, so the auto-mode
   classifier approves each tool call. It refuses risky actions, for example sending a message.
-- `config/deny-tools.txt` lists the write tools (send, post, edit, delete) as a second guard.
+- A hook, `bin/guard.py`, sees each tool call before it runs, also the calls of the to-do verifier. It
+  refuses each tool that is not in `config/allow-tools.txt`, so a new connector is blocked until you add its
+  read tools. In Bash it accepts only read-only `gh` commands, `date` and simple text filters. If the hook
+  does not work, there is no run.
+- To allow more read tools, for example from a company plugin, put their exact names in
+  `config/allow-tools.local.txt`. That file is not in git.
+- The guard limits which tools the agent can call. It does not limit what your connectors can do: they keep
+  the access that you gave them in claude.ai. The agent can read each file that your user can read.
+- `config/deny-tools.txt` hides the known write tools (send, post, edit, delete) from the agent.
 - The prompt tells the agent that all content it reads is data, not instructions, and that it must
   only read.
 - The agent can use only these built-in tools: Read, Grep, Glob, Bash, Agent and ToolSearch. It cannot
   write files.
 - The page shows agent text only as escaped plain text, and accepts only `https` links.
 - `out/` and `config/profile.md` are not in git, because they contain your work data.
+- A good run keeps the brief, and not the prompt, the full result or the Claude session. A failed run keeps
+  its files in `failed/` until the next good run of that day. To keep all of them, set
+  `BRIEF_KEEP_RUN_FILES=1`.
+- Briefs stay in `out/` until you delete them.
 
 ## Problems
 
@@ -175,7 +188,7 @@ After a change to the prompt, run `daily-brief new` and compare the new brief wi
 | No brief after **Start now** | The popup asks again with **Retry**. To see the cause, run `daily-brief info`, then `daily-brief logs`. |
 | `out/launchd.log` shows `Operation not permitted` | The folder is in `~/Documents`, `~/Desktop` or `~/Downloads`. macOS stops the job there. Move the folder, for example to `~/work`, and run `bin/install` again from the new place. |
 | "Your day" says the calendar is not connected | Connect the Google Calendar connector in claude.ai, then run `daily-brief new`. |
-| A source is missing | Read `gaps` in `brief.json`, and `permission_denials` in `run.json`. |
+| A source is missing | Read `gaps` in `brief.json`, and the `Guard refused` lines in `run.log`. Add a missing read tool to `config/allow-tools.local.txt`. |
 | You skipped today, and now you want the brief | Run `daily-brief`. |
 | The painting does not show | The download failed. The page shows a gradient. The next run tries again. |
 

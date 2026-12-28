@@ -14,6 +14,7 @@ EFFORT="${BRIEF_EFFORT:-medium}"
 TIMEOUT_MIN="${BRIEF_TIMEOUT_MIN:-25}"
 ATTEMPTS="${BRIEF_ATTEMPTS:-2}"
 OPEN_PAGE="${BRIEF_OPEN:-1}"
+KEEP_RUN_FILES="${BRIEF_KEEP_RUN_FILES:-0}"
 
 usage() { echo 'usage: run-brief [--force] [--no-open] [--render-only] [--since "YYYY-MM-DD[ HH:MM]"]' >&2; exit 2; }
 
@@ -152,6 +153,12 @@ if ! PROBLEM="$("$ROOT/bin/setup" --check 2>&1)"; then
   exit 1
 fi
 
+if ! printf '{"tool_name": "Write", "tool_input": {}}' | python3 "$ROOT/bin/guard.py" 2>>"$LOG" | grep -q '"deny"'; then
+  log "The read-only guard does not work. No brief. Check: python3 $ROOT/bin/guard.py"
+  notify "The read-only guard does not work. See out/$DAY/run.log"
+  exit 1
+fi
+
 start_run
 SCAN_END="$(date +%s)"
 find_window "$DAY"
@@ -187,6 +194,15 @@ while IFS= read -r line; do
   [ -n "$line" ] && DENY+=("$line")
 done <"$ROOT/config/deny-tools.txt"
 
+python3 - "$ROOT/bin/guard.py" "$LOG" >"$WORK/settings.json" <<'PY'
+import json, shlex, sys
+hook = {"type": "command", "command": "python3 {} {}".format(*map(shlex.quote, sys.argv[1:])), "timeout": 10, "onFailure": "block"}
+print(json.dumps({"hooks": {"PreToolUse": [{"matcher": "*", "hooks": [hook]}]}}))
+PY
+
+SESSION=()
+[ "$KEEP_RUN_FILES" = 1 ] || SESSION=(--no-session-persistence)
+
 extract() {
   python3 - "$STAGE/run.json" "$STAGE/brief.json" "$ROOT/schema/brief.schema.json" <<'PY'
 import json, sys
@@ -210,11 +226,27 @@ write_scan() {
   printf '{"since": %s, "until": %s, "previous_end": %s}\n' "$SINCE" "$SCAN_END" "${PREV_END:-null}" >"$STAGE/scan.json"
 }
 
+drop_run_files() {
+  python3 - "$STAGE" <<'PY'
+import json, os, sys
+stage = sys.argv[1]
+path = os.path.join(stage, "run.json")
+with open(path, encoding="utf-8") as source:
+    run = json.load(source)
+kept = {key: run.get(key) for key in ("duration_ms", "num_turns", "total_cost_usd")}
+kept["denied_tools"] = sorted({str(d.get("tool_name")) for d in run.get("permission_denials") or []})
+with open(path, "w", encoding="utf-8") as out:
+    json.dump(kept, out)
+for name in ("prompt.md", "agents.json", "settings.json"):
+    os.remove(os.path.join(stage, name))
+PY
+}
+
 cd "$ROOT" || exit 1
 ok=0
 for attempt in $(seq 1 "$ATTEMPTS"); do
   log "Attempt $attempt: model=$MODEL effort=$EFFORT window from $SINCE_TEXT"
-  new_stage && cp "$WORK/prompt.md" "$WORK/agents.json" "$STAGE" || exit 1
+  new_stage && cp "$WORK/prompt.md" "$WORK/agents.json" "$WORK/settings.json" "$STAGE" || exit 1
   # macOS has no timeout(1); perl's alarm kills claude if it runs too long.
   # Bash keeps Claude's shell off ~/.zshrc: a .zshrc that reads ~/Documents makes macOS ask for Documents access.
   SHELL=/bin/bash perl -e 'alarm shift; exec @ARGV or die "exec failed: $!"' "$((TIMEOUT_MIN * 60))" \
@@ -223,6 +255,8 @@ for attempt in $(seq 1 "$ATTEMPTS"); do
       --permission-mode auto \
       --tools "Read,Grep,Glob,Bash,Agent,ToolSearch" \
       --disallowedTools "${DENY[@]}" \
+      --settings "$STAGE/settings.json" \
+      ${SESSION[@]+"${SESSION[@]}"} \
       --agents "$STAGE/agents.json" \
       --json-schema "$(cat "$ROOT/schema/brief.schema.json")" \
       --output-format json \
@@ -250,6 +284,7 @@ if ! render "$STAGE"; then
   notify "The brief could not be rendered. See out/$DAY/run.log"
   exit 1
 fi
+[ "$KEEP_RUN_FILES" = 1 ] || drop_run_files 2>>"$LOG"
 if ! publish; then
   log "The brief could not be saved in $OUT."
   notify "The brief could not be saved. See out/$DAY/run.log"
