@@ -271,7 +271,11 @@ def deploy_state(deploy):
         return "not_deployed"
     if deploy.get("contains_pr") != "yes":
         return "unknown"
-    return {"succeeded": "deployed", "paused": "paused", "failed": "failed"}.get(deploy.get("result"), "unknown")
+    result = deploy.get("result")
+    if result == "succeeded":
+        production = str(deploy.get("environment") or "").strip().lower()
+        return "deployed" if production == "production" and deploy.get("full_rollout") is True else "unknown"
+    return {"paused": "paused", "failed": "failed"}.get(result, "unknown")
 
 
 def deploy_line(item):

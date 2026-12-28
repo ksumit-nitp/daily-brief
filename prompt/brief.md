@@ -125,8 +125,10 @@ build or test run that passed is not a deploy. Then find out if that release con
 Then:
 - The release contains the PR and it succeeded for all of production: the PR is done, leave it out.
 - All other results: keep the PR in `in_progress` with `deploy`: `contains_pr`, `result`, `version`,
-  `environment`, `proof` and the `url` of what you read. When the answer is unknown, the next step says
-  where to check. Put PRs of one service with the same answer in one item.
+  `environment`, `full_rollout`, `proof` and the `url` of what you read. Normalize confirmed production
+  aliases to `production`. Set `full_rollout` true only when the evidence confirms the release reached
+  all of production. When the answer is unknown, the next step says where to check. Group PRs only
+  when the same evidence covers every PR in the item.
 - The repo has nothing to deploy (a library, docs, config that applies at merge): leave the PR out.
 - No `Deploy confirmation` line: search no further, and keep the PR, as unknown, only if a ticket, a person
   or the PR says that a deploy or a follow-up is still to do.

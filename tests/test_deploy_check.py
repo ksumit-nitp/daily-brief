@@ -8,7 +8,7 @@ from sandbox import REPO
 sys.path.insert(0, os.path.join(REPO, "bin"))
 import render
 
-PROOF = {"contains_pr": "yes", "result": "succeeded", "version": "ccc3333", "environment": "production",
+PROOF = {"contains_pr": "yes", "result": "succeeded", "version": "ccc3333", "environment": "production", "full_rollout": True,
          "proof": "compare is ahead", "url": "https://github.com/example/checkout-api/actions/runs/9", "source_name": "GitHub"}
 
 
@@ -40,6 +40,11 @@ class DeployStateTest(unittest.TestCase):
                 with self.subTest(key=key, value=value):
                     self.assertEqual(self.state(**{key: value}), "unknown")
         self.assertEqual(self.state(url="http://example.com"), "unknown")
+
+    def test_success_without_a_complete_production_rollout_is_unknown(self):
+        self.assertEqual(self.state(environment="staging"), "unknown")
+        self.assertEqual(self.state(full_rollout=False), "unknown")
+        self.assertEqual(self.state(full_rollout=None), "unknown")
 
     def test_unknown_result_is_unknown(self):
         self.assertEqual(self.state(result="unknown"), "unknown")
