@@ -3,5 +3,6 @@ paintings/cache/
 config/profile.md
 config/profile.md.*
 config/local.env
+config/allow-tools.local.txt
 __pycache__/
 .DS_Store

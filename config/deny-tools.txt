@@ -1,5 +1,6 @@
 # Tools the brief agent must never call. One name per line. Lines that start with # are ignored.
-# Auto mode already blocks risky actions; this list is a second guard.
+# bin/guard.py already refuses each tool that is not in config/allow-tools.txt. This list also hides these
+# tools from the agent.
 
 # Local Slack MCP server (the claude.ai Slack connector is used for reading)
 mcp__slack__slack_post_message

@@ -15,6 +15,7 @@ EFFORT="${BRIEF_EFFORT:-medium}"
 TIMEOUT_MIN="${BRIEF_TIMEOUT_MIN:-25}"
 ATTEMPTS="${BRIEF_ATTEMPTS:-2}"
 OPEN_PAGE="${BRIEF_OPEN:-1}"
+KEEP_RUN_FILES="${BRIEF_KEEP_RUN_FILES:-0}"
 
 usage() { echo 'usage: run-brief [--force] [--no-open] [--render-only] [--since "YYYY-MM-DD[ HH:MM]"]' >&2; exit 2; }
 
@@ -65,8 +66,30 @@ keep_failed() {
   mv "$STAGE" "$OUT/failed"
 }
 
+drop_run_files() {
+  python3 - "$STAGE" <<'PY'
+import json, os, sys
+stage = sys.argv[1]
+path = os.path.join(stage, "run.json")
+with open(path, encoding="utf-8") as source:
+    run = json.load(source)
+kept = {key: run.get(key) for key in ("duration_ms", "num_turns", "total_cost_usd")}
+kept["denied_tools"] = sorted({str(d.get("tool_name")) for d in run.get("permission_denials") or []})
+with open(path, "w", encoding="utf-8") as out:
+    json.dump(kept, out)
+for name in ("prompt.md", "agents.json", "settings.json"):
+    try:
+        os.remove(os.path.join(stage, name))
+    except FileNotFoundError:
+        pass
+PY
+}
+
 # Swap the day directory with its staged replacement in one filesystem operation.
 publish() {
+  if [ "$KEEP_RUN_FILES" != 1 ] && [ -f "$STAGE/run.json" ]; then
+    drop_run_files 2>>"$LOG" || return 1
+  fi
   cp "$LOG" "$STAGE/run.log" || return 1
   python3 - "$OUT" "$STAGE" <<'PUBLISH'
 import ctypes
@@ -182,6 +205,24 @@ fi
 
 acquire_run_lock
 start_run
+
+if ! python3 - "$(claude --version 2>>"$LOG")" <<'CLAUDE_VERSION'; then
+import re
+import sys
+
+version = re.match(r"^(\d+)\.(\d+)\.(\d+)", sys.argv[1])
+sys.exit(0 if version and tuple(map(int, version.groups())) >= (2, 1, 295) else 1)
+CLAUDE_VERSION
+  log "The read-only guard needs Claude Code 2.1.295 or later. Run: claude update"
+  exit 1
+fi
+
+if ! printf '{"tool_name": "Write", "tool_input": {}}' | python3 "$ROOT/bin/guard.py" 2>>"$LOG" | grep -q '"deny"'; then
+  log "The read-only guard does not work. No brief. Check: python3 $ROOT/bin/guard.py"
+  notify "The read-only guard does not work. See out/$DAY/run.log"
+  exit 1
+fi
+
 SCAN_END="$(date +%s)"
 find_window "$DAY"
 [ -n "$SINCE_ARG" ] && SINCE="$(date -j -f '%Y-%m-%d %H:%M:%S' "$SINCE_ARG:00" '+%s')"
@@ -217,7 +258,7 @@ while IFS= read -r place; do
     *) continue ;;
   esac
   if [ -d "$place" ]; then NOTES_DIRS+=(--add-dir "$place"); else log "The meeting notes folder $place does not exist."; fi
-done < <(sed -n 's/^- Meeting notes:[[:space:]]*//p' "${BRIEF_PROFILE:-$ROOT/config/profile.md}" | tr ',' '\n' | sed 's/^ *//; s/ *$//')
+done < <(sed -n 's/^- Meeting notes:[[:space:]]*//p' "$PROFILE" | tr ',' '\n' | sed 's/^ *//; s/ *$//')
 
 DENY=()
 while IFS= read -r line; do
@@ -225,6 +266,32 @@ while IFS= read -r line; do
   line="$(printf '%s' "$line" | tr -d '[:space:]')"
   [ -n "$line" ] && DENY+=("$line")
 done <"$ROOT/config/deny-tools.txt"
+
+python3 - "$ROOT/bin/guard.py" "$LOG" "$WORK/.guard-ready" >"$WORK/settings.json" <<'PY'
+import json, shlex, sys
+
+guard, log, marker = map(shlex.quote, sys.argv[1:])
+check = {"type": "command", "command": "python3 {} {}".format(guard, log), "timeout": 10, "onFailure": "block"}
+startup = {"type": "command", "command": "/usr/bin/touch {}".format(marker), "timeout": 10, "onFailure": "block"}
+print(json.dumps({"disableAllHooks": False, "hooks": {
+    "PreToolUse": [{"matcher": "*", "hooks": [check]}],
+    "SessionStart": [{"matcher": "startup", "hooks": [startup]}],
+}}))
+PY
+
+if ! (
+  cd "$ROOT" || exit 1
+  SHELL=/bin/bash perl -e 'alarm shift; exec @ARGV or die "exec failed: $!"' 30 \
+    claude -p --init-only --no-session-persistence --settings "$WORK/settings.json" --tools "" \
+    </dev/null >/dev/null 2>>"$LOG" 9>&-
+) || [ ! -f "$WORK/.guard-ready" ]; then
+  log "Claude Code did not load the read-only hooks. Check your Claude Code settings and organisation policy."
+  notify "The read-only hooks are unavailable. See out/$DAY/run.log"
+  exit 1
+fi
+
+SESSION=()
+[ "$KEEP_RUN_FILES" = 1 ] || SESSION=(--no-session-persistence)
 
 extract() {
   python3 - "$STAGE/run.json" "$STAGE/brief.json" "$ROOT/schema/brief.schema.json" <<'PY'
@@ -253,7 +320,7 @@ cd "$ROOT" || exit 1
 ok=0
 for attempt in $(seq 1 "$ATTEMPTS"); do
   log "Attempt $attempt: model=$MODEL effort=$EFFORT window from $SINCE_TEXT"
-  new_stage && cp "$WORK/prompt.md" "$WORK/agents.json" "$STAGE" || exit 1
+  new_stage && cp "$WORK/prompt.md" "$WORK/agents.json" "$WORK/settings.json" "$STAGE" || exit 1
   # macOS has no timeout(1); perl's alarm kills claude if it runs too long.
   # Bash keeps Claude's shell off ~/.zshrc: a .zshrc that reads ~/Documents makes macOS ask for Documents access.
   SHELL=/bin/bash perl -e 'alarm shift; exec @ARGV or die "exec failed: $!"' "$((TIMEOUT_MIN * 60))" \
@@ -263,6 +330,8 @@ for attempt in $(seq 1 "$ATTEMPTS"); do
       ${NOTES_DIRS[@]+"${NOTES_DIRS[@]}"} \
       --tools "Read,Grep,Glob,Bash,Agent,ToolSearch" \
       --disallowedTools "${DENY[@]}" \
+      --settings "$STAGE/settings.json" \
+      ${SESSION[@]+"${SESSION[@]}"} \
       --agents "$STAGE/agents.json" \
       --json-schema "$(cat "$ROOT/schema/brief.schema.json")" \
       --output-format json \

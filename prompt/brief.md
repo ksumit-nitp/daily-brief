@@ -18,6 +18,10 @@ unclear, keep reading or leave the item out. An item you could not confirm is wo
 - Use Bash only for read-only `gh` commands (`gh search ...`, `gh pr view ...`, `gh pr list ...`,
   `gh pr checks ...`, `gh issue view ...`, `gh run list ...`, `gh api` with GET only) and for `date`. Nothing else.
 - Do not write or edit files. Your only output is the final JSON.
+- A guard accepts one command at a time. Quote complete arguments that contain spaces or shell
+  punctuation, for example `gh search prs '--merged-at=>=2026-03-12'`. Use `--jq` on GitHub queries
+  that support it to filter results. If a source cannot be read, add it to `gaps`.
+
 
 ## Inputs you get
 
@@ -73,7 +77,7 @@ way, and prefer what is still open or still matters today over what came and wen
   (`gh search prs --review-requested=@me --state=open`); the user's own open PRs and their latest
   reviews, comments and checks (`gh search prs --author=@me --state=open`, then `gh pr view <url>
   --json reviews,comments,statusCheckRollup,mergeable,updatedAt`); issues and PRs that mention the user
-  (`gh search issues --mentions=@me --updated=">=<date>"`).
+  (`gh search issues --mentions=@me '--updated=>=<date>'`).
 - **Notion**: pages and comments that mention the user or that changed in their projects; tasks
   assigned to them.
 - **Google Drive**: docs shared with the user or commented on in the window, when they tie to a project.
@@ -101,7 +105,7 @@ way, and prefer what is still open or still matters today over what came and wen
   - all the user's open PRs, drafts included (`gh search prs --author=@me --state=open --limit 50`), and
     for each the review decision, unresolved comments, checks and mergeability
     (`gh pr view <url> --json title,isDraft,reviewDecision,reviews,comments,statusCheckRollup,mergeable,updatedAt`);
-  - the user's PRs merged in the last week (`gh search prs --author=@me --merged --merged-at=">=<date>"`);
+  - the user's PRs merged in the last week (`gh search prs --author=@me --merged '--merged-at=>=<date>'`);
     check the deploy of each one (see Deploys);
   - tasks assigned to the user that are not done, in the Notion task databases named in the profile;
   - the user's own Slack messages and emails where they promised work ("I'll", "will do", "on it",
@@ -115,7 +119,7 @@ build or test run that passed is not a deploy. Then find out if that release con
 
 - Get the merge commit (`gh pr view <url> --json mergeCommit`) and the deployed commit, from the run, the
   deployment, or the commit in the image tag. Compare them:
-  `gh api 'repos/<owner>/<repo>/compare/<merge commit>...<deployed commit>' --jq .status`. `ahead` or
+  `gh api repos/OWNER/REPO/compare/MERGE_SHA...DEPLOYED_SHA --jq .status` with the actual names and SHAs. `ahead` or
   `identical`: the release contains the PR. `behind`: it does not. `diverged`: unknown, unless the release
   names the PR.
 - Or the deploy message or release page names this PR or its commit.
