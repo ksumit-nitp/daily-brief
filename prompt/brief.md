@@ -92,13 +92,17 @@ how many you read.
   --limit 500`); the user's own open PRs (see the user's own work below); issues and PRs that mention the
   user (`gh search issues --mentions=@me --include-prs '--updated=>=<date>' --limit 500`).
 - **Notion**: pages and comments that mention the user or that changed in their projects; tasks assigned to
-  them. In a task database, filter by assignee and open status in the query itself. One query returns at most
-  100 rows: get the next page with `start_cursor` or, in SQL, with `LIMIT 100 OFFSET 100`, then `OFFSET 200`.
-  Use the rows to find candidates, then open the page and the comments of each one that can need an action.
+  them. In a task database, filter by assignee and open status in the query itself, and include the columns
+  that say who must act next, such as the status and what blocks the task. One query returns at most 100 rows:
+  get the next page with `start_cursor` or, in SQL, with `LIMIT 100 OFFSET 100`, then `OFFSET 200`. The
+  candidates are the rows that changed in the window, that are due, and that wait for the user's review or
+  decision, even when they did not change. Open the page and the comments of a candidate before you put it in
+  the brief.
 - **Google Drive**: docs shared with the user or commented on in the window, when they tie to a project, a
   direct ask or a meeting of today or the next working day. Read their content and their comments
-  (`includeComments` in the Drive connector). Also search for comments assigned to the user (`followUp =
-  'assignedcomments'`). The other files are not a gap.
+  (`includeComments` in the Drive connector). In a large sheet, read only the rows that name the user or their
+  projects. Also search for comments assigned to the user (`followUp = 'assignedcomments'`), and read those of
+  the last 30 days.
 - **Calendar**: if a calendar tool is available (for example a Google Calendar connector), read today,
   tomorrow and the next working day. If no calendar tool works, set `day.calendar_connected` to false,
   leave `day.events` empty, and add a line to `gaps`. Meetings the user organises or presents at today or
@@ -354,11 +358,15 @@ example `https://app.slack.com/client`, `https://mail.google.com/mail/u/0/#inbox
 **github_only_reviews**: how many PRs of the last two weeks ask for the user's review only on GitHub (level 3). The
 footer shows the number. Leave it out when the profile has no `Review channel` line.
 
-**gaps**: one short line for each source that failed, that is not connected, or where the part that you did not read
-can hide an action. Start with the name of the source and a colon ("Gmail: the search failed, so new mail is
-missing"). It is not a gap when you read the same facts in another source, or when a deploy is unknown: the item
-shows that. Say exactly what you did not read, because the next brief reads it first. The page shows these lines at
-the top. Empty if all worked.
+**gaps**: at most one short line for each source that failed, that is not connected, or that gave you only a
+part of a list. Start with the name of the source and a colon ("Gmail: the search failed, so new mail is
+missing"). Say exactly what you did not read, because the next brief reads it first. The page shows these
+lines at the top. Empty if all worked.
+
+It is not a gap when you chose not to open something: a row, a file or a comment that shows no need for the
+user, the other rows of a large sheet, or the lower results of a search. If one of them can hide a request to
+the user, open it now and do not report it. It is also not a gap when you read the same facts in another
+source, or when a deploy is unknown: the item shows that.
 
 ## Writing rules
 

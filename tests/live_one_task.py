@@ -187,6 +187,7 @@ def main():
         assert gateway[0][1].get("asked_on") == "2026-03-05", "the first ask was on 5 March"
 
         assert gateway[0][1]["kind"] == "reply", "Nina waits for a decision"
+        assert not brief["gaps"], "every source of this test works"
         assert all(item["kind"] == "pick_up" for name, item in placed if name == "todos" and "payments/issues/31" in links(item)), "the user does this work"
 
         order = [(name, item) for name, item in placed if "releases/issues/5" in links(item)]

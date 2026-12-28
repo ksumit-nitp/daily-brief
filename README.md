@@ -146,7 +146,8 @@ Add `--no-open` to `daily-brief` or `daily-brief new` to keep the browser closed
   your profile. Then a request that is only on GitHub is not an action: the end of the page shows how many
   there are.
 - **Long lists:** it reads all pages, up to 500 rows of one list.
-- **What it could not read:** the top of **Today** names the source. The next brief reads that part first.
+- **Your tasks:** a task that waits for your review or decision counts, even when nothing in it changed.
+- **What it could not read:** the top of **Today** names a source that failed, or a list that it did not finish. The next brief reads that part first.
 
 ## Weekends and leave
 
@@ -242,6 +243,7 @@ made-up data. They cost money, and those with a made-up `gh` need `jq`.
 | `out/launchd.log` shows `Operation not permitted` | The folder is in `~/Documents`, `~/Desktop` or `~/Downloads`. macOS stops the job there. Move the folder, for example to `~/work`, and run `bin/install` again from the new place. |
 | **Meetings** says the calendar is not connected | Connect the Google Calendar connector in claude.ai, then run `daily-brief new`. |
 | **Today** says that a source was not checked | Read the `Guard refused` lines in `run.log`. Add a missing read tool to `config/allow-tools.local.txt`. |
+| **Today** says that a task board was not read | Add the link of the board to **Where my work is tracked** in `config/profile.md`. |
 | You skipped today, and now you want the brief | Run `daily-brief`. |
 | The painting does not show | The download failed. The page shows a gradient. The next run tries again. |
 
