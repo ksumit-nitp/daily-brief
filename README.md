@@ -13,7 +13,8 @@ The brief reads your Slack, Gmail, GitHub, Notion, Google Drive and calendar. It
 - **Your day**: your meetings, with notes.
 - **Looking ahead**: one or two sentences about tomorrow.
 
-Each item has a link to its source, a button that opens claude.ai with a prepared request, and a
+An action from a meeting that has no ticket yet shows the meeting, its date and the transcript time in place
+of a link. Each item has a link to its source, a button that opens claude.ai with a prepared request, and a
 **Copy prompt** button. The agent writes each request for its item, and the page adds the source link.
 The update button is **More info**. The meeting button is **Plan meeting**: it asks Claude to collect
 the context and data for the meeting before it starts. If the agent gives no request for an item, the
@@ -70,9 +71,9 @@ All output stays on your Mac, in `out/YYYY-MM-DD/`:
 
    The command goes in `~/.local/bin`. That folder must be in your `PATH`.
 3. Answer the setup questions. `bin/install` asks them if you have no profile, and starts the weekday popup
-   only after the profile is saved. They are about your name, role, team, sort of work, tools, Slack
-   handle, projects, people and channels. The setup finds your name, email, GitHub login and time zone, and
-   you can correct them. To change an answer later, run `daily-brief setup`. Enter keeps the current answer.
+   only after the profile is saved. They are about your name, role, team, sort of work, tools, meeting
+   notes, Slack handle, projects, people and channels. The setup finds your name, email, GitHub login and
+   time zone, and you can correct them. To change an answer later, run `daily-brief setup`. Enter keeps the current answer.
 4. Make a brief now, to test the setup:
 
    ```bash
@@ -148,6 +149,9 @@ Copy `config/local.env.example` to `config/local.env` and change the values:
 After a change to the prompt, run `daily-brief new` and compare the new brief with the old one.
 `out/YYYY-MM-DD/prompt.md` shows the exact prompt of each run.
 
+Tests: `python3 -m unittest discover -s tests`. `python3 tests/live_meeting_notes.py` runs the real Claude on
+a made-up transcript. It costs money.
+
 ## Safety
 
 - The agent runs in auto mode. Your organisation's settings ignore local allow rules, so the auto-mode
@@ -158,6 +162,8 @@ After a change to the prompt, run `daily-brief new` and compare the new brief wi
 - The agent can use only these built-in tools: Read, Grep, Glob, Bash, Agent and ToolSearch. It cannot
   write files.
 - The page shows agent text only as escaped plain text, and accepts only `https` links.
+- If you give a folder for your meeting notes, the agent reads the transcripts and summaries in it, and
+  their text goes to Claude. Leave the answer empty to keep them out.
 - `out/` and `config/profile.md` are not in git, because they contain your work data.
 
 ## Problems
