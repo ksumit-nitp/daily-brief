@@ -171,9 +171,9 @@ for attempt in $(seq 1 "$ATTEMPTS"); do
     claude -p \
       --model "$MODEL" --fallback-model "$FALLBACK_MODEL" --effort "$EFFORT" \
       --permission-mode auto \
+      ${NOTES_DIRS[@]+"${NOTES_DIRS[@]}"} \
       --tools "Read,Grep,Glob,Bash,Agent,ToolSearch" \
       --disallowedTools "${DENY[@]}" \
-      ${NOTES_DIRS[@]+"${NOTES_DIRS[@]}"} \
       --agents "$OUT/agents.json" \
       --json-schema "$(cat "$ROOT/schema/brief.schema.json")" \
       --output-format json \

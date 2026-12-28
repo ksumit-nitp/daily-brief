@@ -39,8 +39,21 @@ def source_key(name):
     return key if key in KNOWN_SOURCES else "other"
 
 
+def note_text(item):
+    """Name the meeting, day and time of a meeting_note, or return an empty string if it is not usable."""
+    note = item.get("meeting_note")
+    if not isinstance(note, dict) or not note.get("meeting"):
+        return ""
+    try:
+        day = dt.date.fromisoformat(str(note.get("date")))
+    except ValueError:
+        return ""
+    parts = [str(note["meeting"]), "{} {}".format(day.strftime("%a"), day.strftime("%d %b").lstrip("0")), str(note.get("time") or "")]
+    return ", ".join(part for part in parts if part)
+
+
 def item_key(item):
-    raw = (item.get("source_url") or "") + "|" + (item.get("title") or "")
+    raw = (item.get("source_url") or note_text(item)) + "|" + (item.get("title") or "")
     return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:12]
 
 
@@ -86,10 +99,13 @@ def source_chip(item):
     url = safe_url(item.get("source_url"))
     name = item.get("source_name") or "Source"
     dot = '<span class="dot" data-src="{}"></span>'.format(source_key(name))
+    note = note_text(item)
+    note_chip = '<span class="src" title="{}"><span class="dot"></span>{}</span>'.format(
+        esc(item["meeting_note"].get("file")), esc(note)) if note else ""
     if not url:
-        return '<span class="src">{}{}</span>'.format(dot, esc(name))
-    return '<a class="src" href="{}" target="_blank" rel="noopener">{}{}<span class="arrow">&#8599;</span></a>'.format(
-        esc(url), dot, esc(name)
+        return note_chip or '<span class="src">{}{}</span>'.format(dot, esc(name))
+    return '<a class="src" href="{}" target="_blank" rel="noopener">{}{}<span class="arrow">&#8599;</span></a>{}'.format(
+        esc(url), dot, esc(name), note_chip
     )
 
 
@@ -112,6 +128,8 @@ def cta(item, default_label, fallback_prompt, fixed_label=False, primary=False):
     url = safe_url(item.get("source_url") or item.get("url"))
     if url:
         prompt = "{} Source: {}".format(sentence(prompt), url)
+    elif note_text(item):
+        prompt = "{} Source: my notes of {}".format(sentence(prompt), note_text(item))
     href = CLAUDE_NEW_CHAT + urllib.parse.quote(prompt, safe="")
     return (
         '<a class="{cls}" href="{href}" target="_blank" rel="noopener">{label}</a>'
@@ -175,7 +193,7 @@ def pill(item):
 
 
 def usable(items):
-    return [i for i in items or [] if isinstance(i, dict) and safe_url(i.get("source_url")) and i.get("title")]
+    return [i for i in items or [] if isinstance(i, dict) and i.get("title") and (safe_url(i.get("source_url")) or note_text(i))]
 
 
 def block(title, inner, extra_class=""):

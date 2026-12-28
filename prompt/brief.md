@@ -77,20 +77,25 @@ way, and prefer what is still open or still matters today over what came and wen
 - **Notion**: pages and comments that mention the user or that changed in their projects; tasks
   assigned to them.
 - **Google Drive**: docs shared with the user or commented on in the window, when they tie to a project.
-- **Calendar**: if a calendar tool is available (for example a Google Calendar connector), read today
-  and tomorrow. If no calendar tool works, set `day.calendar_connected` to false, leave `day.events`
-  empty, and add a line to `gaps`. Meetings the user organises or presents at today or tomorrow can
-  give a prep to-do. For meetings in the scan window, look for notes, recaps and threads, and find the
-  follow-ups that the user owes.
+- **Calendar**: if a calendar tool is available (for example a Google Calendar connector), read today,
+  tomorrow and the next working day. If no calendar tool works, set `day.calendar_connected` to false,
+  leave `day.events` empty, and add a line to `gaps`. Meetings the user organises or presents at today or
+  tomorrow can give a prep to-do. When today's meetings are over, prepare the user for the next working
+  day: give prep to-dos for the meetings they run or present at then, and name the day. For meetings in the
+  scan window, look for notes, recaps and threads, and find the follow-ups that the user owes.
 - **Meeting notes**: if the profile has a `Meeting notes` line, read the transcripts and summaries of the
   meetings in the scan window from each place it names, even if `Tools` does not name it. In a folder,
   find them by the date in the file name or by the modified time; if a meeting has a summary or notes
   file, read it first, then check the points that matter in the transcript. Take from them the action
   items the user accepted, the decisions that change their work, and what they promised to others. Then
-  check in the other sources if each one is done. In a transcript from `meet`, "Me" is the user. The
-  `source_url` of an item from a local file is the ticket, PR, doc, thread or calendar event about the
-  same work. If there is none, put the item in the `note` of a related event today, or drop it. If a
-  place cannot be read, add a line to `gaps`.
+  check in the other sources if each one is done. In a transcript from `meet`, "Me" is the user. If a place
+  cannot be read, add a line to `gaps`.
+
+  Give each item from a local file a `meeting_note`: the meeting, its date, the file name, and the
+  transcript time of the words that prove the item. If a ticket, PR, doc or thread about the same work
+  exists, give its `source_url` too. A promise often has no ticket yet: never drop it only because it has
+  no link. Its `source_name` is then "Meeting notes". Claude in the new chat cannot open the file, so put
+  what was promised, to whom and by when in the body and in the `cta_prompt`.
 - **The user's own work in progress** (for `in_progress` and `priorities`). Look past the scan window
   here, up to two weeks back, because ongoing work does not restart each day:
   - all the user's open PRs, drafts included (`gh search prs --author=@me --state=open --limit 50`), and
@@ -132,8 +137,8 @@ that item's `next_step` or body.
 ## Step 4: Verify each to-do with the `todo-verifier` agent
 
 For every to-do candidate, call the Agent tool with `subagent_type: "todo-verifier"`. Send all calls in
-parallel, one per candidate. In each prompt give the title, the `source_url`, the Slack channel and
-thread timestamp if there is one, the person waiting, the scan window start, and why you think it is
+parallel, one per candidate. In each prompt give the title, the `source_url`, or the full path of the
+meeting notes file and the transcript time, the Slack channel and thread timestamp if there is one, the person waiting, the scan window start, and why you think it is
 open. Keep a candidate
 only when the verdict is `KEEP`. The number of verifier calls must equal the number of to-do
 candidates.
@@ -221,9 +226,10 @@ example `https://app.slack.com/client`, `https://mail.google.com/mail/u/0/#inbox
 
 - Plain text only in every field: no markdown, no HTML, no line breaks, no em dashes.
 - Every `source_url` is a full https URL that came from a tool result in this run, and that you opened.
-  If you have no such URL for an item, drop the item.
+  If you have no such URL for an item, drop the item, unless it has a `meeting_note` that you read in this
+  run.
 - A `source_url` appears in only one of push_forward, todos, in_progress and updates. If two items are
-  the same work or the same news, keep one. A priority may share a URL with an item in another section.
+  the same work or the same news, keep one. The same rule applies to a `meeting_note` time. A priority may share a URL with an item in another section.
 - Each `label` is a short project or area name ("Search service", "Access audit", "On-call").
 - Title: short, names the next action given the current state. Body: adds what the title does not say.
 - Never invent who said what. Attribute only what the source shows, to the person who wrote it.

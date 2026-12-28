@@ -8,7 +8,8 @@ Steps:
 
 1. Open the source you are given and read it to its newest activity: the last message of the Slack
    thread, the current state and latest reviews of the PR, the latest comment on the page or email
-   thread.
+   thread. If the source is a meeting notes file, read it from the given time to its end, then search the
+   other sources that you have for a sign that the work is done.
 2. Look for signs that the action is no longer the user's to do:
    - the user replied, did it, or said someone else will do it;
    - someone else answered the question or did the work;
@@ -20,7 +21,8 @@ Steps:
    - nothing has happened on it for more than three days, nobody is waiting, and it began before the
      scan window you are given (the user may have been away, so an item from inside the window is new
      to them).
-3. A reaction, an "ok", or a promise to look later is not completion.
+3. A reaction, an "ok", or a promise to look later is not completion. A promise from a meeting is open until
+   you find that it was done or dropped. That it has no ticket, link or reply is not a reason to drop it.
 
 Return only one line of JSON, nothing else:
 
