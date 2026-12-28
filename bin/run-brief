@@ -64,17 +64,41 @@ keep_failed() {
   mv "$STAGE" "$OUT/failed"
 }
 
-# The page, its data and the scan checkpoint change together, or not at all.
+# Swap the day directory with its staged replacement in one filesystem operation.
 publish() {
-  local old="$ROOT/out/.old-$DAY"
-  cp "$LOG" "$STAGE/run.log" 2>/dev/null
-  mv "$OUT" "$old" || return 1
-  if ! mv "$STAGE" "$OUT"; then
-    mv "$old" "$OUT"
-    return 1
-  fi
-  rm -rf "$old"
-  ln -sfn "$DAY" "$ROOT/out/latest"
+  cp "$LOG" "$STAGE/run.log" || return 1
+  python3 - "$OUT" "$STAGE" <<'PUBLISH'
+import ctypes
+import os
+import sys
+
+libc = ctypes.CDLL(None, use_errno=True)
+swap = libc.renamex_np
+swap.argtypes = (ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint)
+swap.restype = ctypes.c_int
+destination, stage = map(os.fsencode, sys.argv[1:])
+rename_swap = 2  # macOS RENAME_SWAP
+
+def swap_directories():
+    if swap(destination, stage, rename_swap):
+        error = ctypes.get_errno()
+        raise OSError(error, os.strerror(error))
+
+pending_link = stage + b".latest"
+latest = os.path.join(os.path.dirname(destination), b"latest")
+os.symlink(os.path.basename(destination), pending_link)
+try:
+    swap_directories()
+    try:
+        os.replace(pending_link, latest)
+    except OSError:
+        swap_directories()
+        raise
+finally:
+    if os.path.lexists(pending_link):
+        os.unlink(pending_link)
+PUBLISH
+  [ "$?" = 0 ] || return 1
   write_state published
 }
 
@@ -92,13 +116,16 @@ recover_unfinished_publish() {
   done
 }
 
-start_run() {
+acquire_run_lock() {
   if ! take_lock; then
-    log "Another run is active (process $(readlink "$LOCK")). Stopping."
+    echo "Another run is active. Stopping." >&2
     exit 1
   fi
-  trap finish EXIT
   recover_unfinished_publish
+}
+
+start_run() {
+  trap finish EXIT
   rm -rf "$ROOT"/out/.stage-*
   write_state running
 }
@@ -106,10 +133,10 @@ start_run() {
 finish() {
   [ "$(run_state "$DAY")" = running ] && write_state failed
   rm -rf "$ROOT"/out/.stage-*
-  rm -f "$LOCK"
 }
 
 if [ "$RENDER_ONLY" = 1 ]; then
+  acquire_run_lock
   if [ -f "$OUT/failed/brief.json" ]; then
     start_run
     new_stage && cp "$OUT/failed/"* "$STAGE" && render "$STAGE" && publish && open_page
@@ -152,6 +179,7 @@ if ! PROBLEM="$("$ROOT/bin/setup" --check 2>&1)"; then
   exit 1
 fi
 
+acquire_run_lock
 start_run
 SCAN_END="$(date +%s)"
 find_window "$DAY"
@@ -226,7 +254,7 @@ for attempt in $(seq 1 "$ATTEMPTS"); do
       --agents "$STAGE/agents.json" \
       --json-schema "$(cat "$ROOT/schema/brief.schema.json")" \
       --output-format json \
-      <"$STAGE/prompt.md" >"$STAGE/run.json" 2>>"$LOG"
+      <"$STAGE/prompt.md" >"$STAGE/run.json" 2>>"$LOG" 9>&-
   status=$?
   if [ "$status" = 0 ] && extract 2>>"$LOG"; then
     ok=1

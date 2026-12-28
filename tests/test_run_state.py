@@ -65,6 +65,18 @@ class RunStateTest(unittest.TestCase):
         self.assertEqual(self.box.run("run-brief", "--render-only").returncode, 0)
         self.assertIn("the last refresh failed", self.info())
 
+    def test_failed_publish_restores_the_previous_brief(self):
+        self.assertEqual(self.box.run("run-brief").returncode, 0)
+        folder = "out/{}/".format(self.box.day())
+        old_brief = self.box.read(folder + "brief.json")
+        os.unlink(self.box.path("out/latest"))
+        os.mkdir(self.box.path("out/latest"))
+        sample = self.box.sample()
+        sample["greeting"] = "New brief"
+        self.box.result(sample)
+        self.assertEqual(self.box.run("run-brief", "--force").returncode, 1)
+        self.assertEqual(self.box.read(folder + "brief.json"), old_brief)
+
     def test_result_without_all_sections_is_not_published(self):
         brief = self.box.sample()
         del brief["todos"]
@@ -118,7 +130,7 @@ class RunStateTest(unittest.TestCase):
         self.assertIn("failed", self.info())
         self.assertEqual(self.box.run("ask", POPUP_ANSWER="Retry").returncode, 0)
         self.assertTrue(self.box.exists("out/{}/index.html".format(self.box.day())))
-        self.assertFalse(self.box.exists("out/.lock"))
+        self.assertIn("ready. Run: daily-brief", self.info())
 
     def test_lock_folder_of_an_older_version_does_not_block(self):
         os.makedirs(self.box.path("out/.lock"))
@@ -131,6 +143,13 @@ class RunStateTest(unittest.TestCase):
         self.assertEqual(self.box.stub("second"), "1\n")
         self.assertIn("the agent is making it now", self.box.stub("info"))
         self.assertEqual(self.box.stub("runs"), "run\n")
+
+    def test_render_cannot_change_the_page_while_a_refresh_holds_the_lock(self):
+        self.assertEqual(self.box.run("run-brief").returncode, 0)
+        hook = '"$ROOT_UNDER_TEST/bin/run-brief" --render-only; echo "$?" >"$STUB_DIR/render-status"'
+        done = self.box.run("run-brief", "--force", CLAUDE_HOOK=hook, ROOT_UNDER_TEST=self.box.root)
+        self.assertEqual(done.returncode, 0)
+        self.assertEqual(self.box.stub("render-status"), "1\n")
 
     def test_publish_that_a_crash_cut_is_put_back(self):
         first = self.box.now
