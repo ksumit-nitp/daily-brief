@@ -60,7 +60,7 @@ a { color: inherit; }
 
 .hero {
   position: relative;
-  margin: 20px 0 0;
+  margin: 0;
   aspect-ratio: 16 / 7.5;
   border-radius: 18px;
   overflow: hidden;

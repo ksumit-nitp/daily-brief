@@ -134,7 +134,7 @@ Add `--no-open` to `daily-brief` or `daily-brief new` to keep the browser closed
 ## Weekends and leave
 
 Each brief reads everything from the end of the previous good scan to now. The agent knows that you have
-not seen anything from that time. The top of the page shows the window.
+not seen anything from that time. The top of **Today** shows the window.
 
 - **Weekends.** There is no popup on Saturday or Sunday. Monday's brief reads from Friday's brief, so it
   includes the weekend.
