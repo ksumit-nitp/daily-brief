@@ -47,7 +47,9 @@
     },
     "todos": {
       "type": "array",
-      "items": { "$ref": "#/definitions/item" }
+      "maxItems": 10,
+      "description": "Verified actions, highest impact first. The page opens with the first three.",
+      "items": { "allOf": [{ "$ref": "#/definitions/item" }, { "required": ["why_now"] }] }
     },
     "in_progress": {
       "type": "array",
@@ -173,6 +175,12 @@
         "label": { "type": "string" },
         "emphasis": { "type": "boolean" },
         "title": { "type": "string" },
+        "why_now": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 90,
+          "description": "Only for a to-do: the deadline, or the reason it matters today."
+        },
         "body": { "type": "string" },
         "source_url": { "type": "string", "pattern": "^https://" },
         "meeting_note": { "$ref": "#/definitions/meeting_note" },

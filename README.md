@@ -4,9 +4,11 @@ A daily work brief, made by Claude Code on your Mac each weekday morning, when y
 
 The brief reads your Slack, Gmail, GitHub, Notion, Google Drive and calendar. It shows:
 
+- **Do these first**: the three most important actions, each with a deadline or the reason it matters today,
+  next to your next meeting. Each to-do has a check box.
+- **More to-dos**: the other actions where someone waits for you. A quiet day has a short list or none.
 - **Push your work forward**: one to ten pieces of work that Claude can start for you.
 - **Top priorities**: your five to seven most important streams of work, with their status and next step.
-- **Top to-dos**: six to ten actions where someone waits for you. Each to-do has a check box.
 - **Continue your work**: your own work that is in progress (open PRs, assigned tasks, promised fixes),
   with a stage (ready, blocked, waiting, in progress, draft) and the next step. A merged PR shows its
   deploy: **Deployed** needs a link and a proof that the release contains the PR. Without them the page
