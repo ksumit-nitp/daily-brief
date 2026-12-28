@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Render a brief JSON file into a self-contained HTML page.
 
-Usage: render.py BRIEF_JSON OUT_DIR [--run RUN_JSON] [--day YYYY-MM-DD]
+Usage: render.py BRIEF_JSON OUT_DIR [--run RUN_JSON] [--scan SCAN_JSON] [--day YYYY-MM-DD]
 """
 import argparse
 import datetime as dt
@@ -67,6 +67,11 @@ def fmt_time(hhmm):
     suffix = "AM" if hour < 12 else "PM"
     hour12 = hour % 12 or 12
     return "{}:{:02d} {}".format(hour12, minute, suffix)
+
+
+def fmt_moment(epoch):
+    moment = dt.datetime.fromtimestamp(epoch)
+    return "{} {}, {}".format(moment.strftime("%a"), moment.strftime("%d %b").lstrip("0"), fmt_time(moment.strftime("%H:%M")))
 
 
 def painting_for(day):
@@ -423,10 +428,9 @@ def render_ahead(brief):
     return block("Looking ahead", '<p class="ahead">{}</p>'.format(esc(text)))
 
 
-def render_archive(out_dir):
-    days = sorted((p.name for p in out_dir.parent.iterdir()
-                   if p.is_dir() and p.name != out_dir.name and (p / "index.html").exists()
-                   and len(p.name) == 10), reverse=True)[:10]
+def render_archive(out_dir, day):
+    days = sorted((p.name for p in out_dir.parent.glob("20??-??-??")
+                   if p.name != day.isoformat() and (p / "index.html").exists()), reverse=True)[:10]
     if not days:
         return ""
     links = " ".join('<a href="../{d}/index.html">{label}</a>'.format(
@@ -434,7 +438,7 @@ def render_archive(out_dir):
     return '<p class="archive">Earlier briefs: {}</p>'.format(links)
 
 
-def render_footer(brief, painting, run, out_dir):
+def render_footer(brief, painting, run, scan, out_dir, day):
     sources = [s for s in brief.get("sources") or [] if safe_url(s.get("url"))]
     chips = "".join(
         '<a class="src" href="{}" target="_blank" rel="noopener"><span class="dot" data-src="{}"></span>{}</a>'.format(
@@ -442,6 +446,9 @@ def render_footer(brief, painting, run, out_dir):
     count = brief.get("items_read") or 0
     lines = ['<p class="read">Read about {} items{}</p><div class="chips">{}</div>'.format(
         int(count), " from" if chips else "", chips)]
+    if scan.get("previous_end") and scan["previous_end"] < scan["since"]:
+        lines.append('<p class="gap">{} to {} is not in this brief. Your last brief ended before the scan window.</p>'.format(
+            esc(fmt_moment(scan["previous_end"])), esc(fmt_moment(scan["since"]))))
     for gap in brief.get("gaps") or []:
         lines.append('<p class="gap">{}</p>'.format(esc(gap)))
     if painting:
@@ -452,7 +459,7 @@ def render_footer(brief, painting, run, out_dir):
         minutes = (run.get("duration_ms") or 0) / 60000.0
         lines.append('<p class="runmeta">Made by Claude Code in {:.1f} min, {} turns.</p>'.format(
             minutes, int(run.get("num_turns") or 0)))
-    lines.append(render_archive(out_dir))
+    lines.append(render_archive(out_dir, day))
     return "<footer>{}</footer>".format("".join(lines))
 
 
@@ -461,11 +468,13 @@ def main():
     parser.add_argument("brief")
     parser.add_argument("out_dir")
     parser.add_argument("--run", help="claude -p JSON result, for run details in the footer")
+    parser.add_argument("--scan", help="the scan window: since, until and previous_end, in epoch seconds")
     parser.add_argument("--day", help="YYYY-MM-DD, defaults to today")
     args = parser.parse_args()
 
     brief = json.loads(Path(args.brief).read_text(encoding="utf-8"))
     run = json.loads(Path(args.run).read_text(encoding="utf-8")) if args.run else None
+    scan = json.loads(Path(args.scan).read_text(encoding="utf-8")) if args.scan else {}
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     day = dt.date.fromisoformat(args.day) if args.day else dt.date.today()
@@ -482,6 +491,7 @@ def main():
         "weekday": esc(weekday),
         "date_line": esc(day.strftime("%A, %d %B %Y")),
         "time_line": esc(now.strftime("%I:%M %p").lstrip("0")),
+        "window_line": esc("Covers {} to {}".format(fmt_moment(scan["since"]), fmt_moment(scan["until"]))) if scan else "",
         "hero_img": hero_img,
         "hero_class": "" if has_painting else "no-painting",
         "greeting": esc(brief.get("greeting")),
@@ -494,12 +504,14 @@ def main():
         "updates": render_updates(brief),
         "day": render_day(brief, day),
         "ahead": render_ahead(brief),
-        "footer": render_footer(brief, painting if has_painting else None, run, out_dir),
+        "footer": render_footer(brief, painting if has_painting else None, run, scan, out_dir, day),
         "css": (TEMPLATE_DIR / "brief.css").read_text(encoding="utf-8"),
         "js": (TEMPLATE_DIR / "brief.js").read_text(encoding="utf-8"),
     }
     page = string.Template((TEMPLATE_DIR / "brief.html").read_text(encoding="utf-8")).substitute(values)
-    (out_dir / "index.html").write_text(page, encoding="utf-8")
+    partial = out_dir / "index.html.part"
+    partial.write_text(page, encoding="utf-8")
+    partial.replace(out_dir / "index.html")
     print(out_dir / "index.html")
 
 
