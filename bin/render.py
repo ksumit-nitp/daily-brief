@@ -80,6 +80,13 @@ def fmt_time(hhmm):
     return "{}:{:02d} {}".format(hour12, minute, suffix)
 
 
+def parse_day(text):
+    try:
+        return dt.date.fromisoformat(str(text))
+    except ValueError:
+        return None
+
+
 def fmt_day(date):
     return date.strftime("%d %b").lstrip("0")
 
@@ -231,6 +238,8 @@ def more(count, noun, inner):
 
 
 FIRST_COUNT = 3
+ACTION_COUNT = 30
+KINDS = {"reply": "Reply and confirm", "review": "Review", "pick_up": "Pick up", "follow_up": "Follow up"}
 PROJECT_COUNT = 8
 OPEN_COUNT = 3
 GAP_COUNT = 2
@@ -238,16 +247,13 @@ UPDATE_COUNT = 5
 
 
 def waiting_since(item, day):
-    try:
-        asked = dt.date.fromisoformat(str(item.get("asked_on")))
-    except ValueError:
-        return ""
-    if asked >= day:
+    asked = parse_day(item.get("asked_on"))
+    if not asked or asked >= day:
         return ""
     return "Waiting since {}{}".format(fmt_day(asked), "" if asked.year == day.year else asked.strftime(" %Y"))
 
 
-def todo_rows(items, day):
+def todo_rows(items, day, show_kind=False):
     rows = []
     for item in items:
         reasons = [str(item.get("why_now") or ""), waiting_since(item, day)]
@@ -255,33 +261,40 @@ def todo_rows(items, day):
         rows.append(
             '<li class="todo" data-key="{key}">'
             '<label class="check"><input type="checkbox" aria-label="Mark done"><span class="box"></span></label>'
-            '<div class="item-body">{pill}<h3>{title}</h3>{why}<p>{body}</p>{deploy}<div class="meta">{src}{cta}</div></div>'
-            "</li>".format(key=item_key(item), pill=pill(item), title=esc(item["title"]),
+            '<div class="item-body">{pill}{kind}<h3>{title}</h3>{why}<p>{body}</p>{deploy}<div class="meta">{src}{cta}</div></div>'
+            "</li>".format(key=item_key(item), pill=pill(item),
+                           kind='<span class="kind">{}</span>'.format(KINDS[item["kind"]]) if show_kind and item.get("kind") in KINDS else "",
+                           title=esc(item["title"]),
                            why='<p class="why">{}</p>'.format(why) if why else "", body=esc(item.get("body")), deploy=deploy_line(item),
                            src=source_chip(item), cta=cta(item, "Start with Claude", todo_prompt(item), primary=True))
         )
     return '<ol class="todos">{}</ol>'.format("".join(rows))
 
 
-def render_next_meeting(brief, now, day):
+def render_meetings(brief, now, day):
     calendar = brief.get("day") or {}
+    ahead = (brief.get("looking_ahead") or "").strip()
+    ahead = '<p class="ahead">{}</p>'.format(esc(ahead)) if ahead else ""
     if not calendar.get("calendar_connected"):
-        return '<div class="next-meeting"><h4>Next meeting</h4><p>Calendar is not connected.</p></div>'
+        return '<div class="meetings"><h4>Meetings</h4><p>Calendar is not connected.</p>{}</div>'.format(ahead)
+    held_on = max(parse_day(calendar.get("date")) or day, day)
+    is_today = held_on == day
     rows = []
     found = False
-    for event in day_events(brief):
-        if not can_plan(event):
-            continue
-        shown = not found and event["end"] > now
-        found = found or shown
-        note = '<p>{}</p>'.format(esc(event["note"])) if event.get("note") else ""
+    for event in filter(can_plan, day_events(brief)):
+        past = is_today and event["end"] <= now
+        state = " past" if past else "" if found else " is-next"
+        found = found or not past
         rows.append(
-            '<div class="next-event" data-end="{e}"{hidden}><span class="when">{fs} &#8211; {fe}</span>'
-            '<strong>{title}</strong>{note}{plan}</div>'.format(
-                e=esc(event["end"]), hidden="" if shown else " hidden", fs=fmt_time(event["start"]),
-                fe=fmt_time(event["end"]), title=event_title(event), note=note, plan=plan_button(event, day)))
-    return '<div class="next-meeting"><h4>Next meeting</h4>{}<p class="no-next"{}>No more meetings today.</p></div>'.format(
-        "".join(rows), " hidden" if found else "")
+            '<li class="event{state}" data-start="{s}" data-end="{e}"><span class="when">{fs} &#8211; {fe}</span>'
+            '<span class="what">{title}</span>{note}{plan}</li>'.format(
+                state=state, s=esc(event["start"]), e=esc(event["end"]), fs=fmt_time(event["start"]), fe=fmt_time(event["end"]),
+                title=event_title(event), note='<span class="note">{}</span>'.format(esc(event["note"])) if event.get("note") else "",
+                plan=plan_button(event, held_on)))
+    return '<div class="meetings"><h4>Meetings{on}</h4>{rows}<p class="no-next"{hidden}>{none}</p>{ahead}</div>'.format(
+        on="" if is_today else ", {} {}".format(held_on.strftime("%a"), fmt_day(held_on)),
+        rows='<ul class="events" data-day="{}">{}</ul>'.format(held_on.isoformat(), "".join(rows)) if rows else "",
+        hidden=" hidden" if found else "", none="No more meetings today." if rows or is_today else "No meetings.", ahead=ahead)
 
 
 def window(scan):
@@ -305,21 +318,33 @@ def render_coverage(brief, scan):
     return '<div class="coverage">{}</div>'.format("".join(lines)) if lines else ""
 
 
+def action_groups(items, day):
+    names = dict(KINDS, other="Other")
+    groups = {kind: [] for kind in names}
+    for item in items:
+        groups[item.get("kind") if item.get("kind") in KINDS else "other"].append(item)
+    return "".join(
+        '<details class="more group"><summary>{}<span class="count">{}</span></summary>{}</details>'.format(
+            names[kind], len(group), todo_rows(group, day)) for kind, group in groups.items() if group)
+
+
 def render_today(brief, now, day, scan):
     items = usable(brief.get("todos"))
-    rest = items[FIRST_COUNT:]
     if items:
-        inner = todo_rows(items[:FIRST_COUNT], day) + more(len(rest), "", todo_rows(rest, day)) + \
-            '<p class="all-done" hidden>All done. The rest of the day is yours.</p>'
+        inner = "<h4>Do first</h4>" + todo_rows(items[:FIRST_COUNT], day, show_kind=True) + \
+            action_groups(items[FIRST_COUNT:ACTION_COUNT], day)
+        if items[ACTION_COUNT:]:
+            inner += '<details class="over"><summary>{} more after the first {}</summary>{}</details>'.format(
+                len(items) - ACTION_COUNT, ACTION_COUNT, todo_rows(items[ACTION_COUNT:], day, show_kind=True))
+        inner += '<p class="all-done" hidden>All done. The rest of the day is yours.</p>'
     elif brief.get("gaps"):
         inner = '<p class="empty">No action found, but some sources could not be read. They are named above.</p>'
     else:
         inner = '<p class="empty">Nothing needs you today. Enjoy the quiet.</p>'
     return (
-        '<section class="block today-block">{coverage}<div><div class="today-head"><h2>Today</h2><button type="button" class="expand" hidden>Expand all</button></div>{next}</div>'
-        '<div class="block-body">{inner}</div>{calendar}</section>'
-    ).format(coverage=render_coverage(brief, scan), next=render_next_meeting(brief, now, day), inner=inner,
-             calendar=render_calendar(brief, day))
+        '<section class="block today-block">{coverage}<div><div class="today-head"><h2>Today</h2><button type="button" class="expand" hidden>Expand all</button></div>{meetings}</div>'
+        '<div class="block-body">{inner}</div></section>'
+    ).format(coverage=render_coverage(brief, scan), meetings=render_meetings(brief, now, day), inner=inner)
 
 
 STAGES = {"ready": "Ready", "blocked": "Blocked", "waiting": "Waiting", "in_progress": "In progress", "draft": "Draft"}
@@ -462,38 +487,6 @@ def plan_button(event, day):
     if not can_plan(event):
         return ""
     return '<div class="meta">{}</div>'.format(cta(event, "Plan meeting", meeting_prompt(event, day), fixed_label=True))
-
-
-def render_events(events, day):
-    if not events:
-        return '<p class="empty">Nothing on the calendar.</p>'
-    rows = []
-    for event in events:
-        note = esc(event.get("note"))
-        rows.append(
-            '<li class="event" data-start="{s}" data-end="{e}"><span class="when">{fs} &#8211; {fe}</span>'
-            '<span class="what">{title}</span>{note}{plan}</li>'.format(
-                s=esc(event["start"]), e=esc(event["end"]), fs=fmt_time(event["start"]), fe=fmt_time(event["end"]),
-                title=event_title(event), note='<span class="note">{}</span>'.format(note) if note else "",
-                plan=plan_button(event, day))
-        )
-    return '<ul class="events">{}</ul>'.format("".join(rows))
-
-
-def render_calendar(brief, day):
-    events = day_events(brief) if (brief.get("day") or {}).get("calendar_connected") else []
-    ahead = (brief.get("looking_ahead") or "").strip()
-    inner = ""
-    if events:
-        inner = (
-            '<details class="more"><summary>Full calendar, {count} event{s}</summary><div class="halves">'
-            '<div><h4>Morning</h4>{morning}</div><div><h4>Afternoon</h4>{afternoon}</div></div></details>').format(
-                count=len(events), s="" if len(events) == 1 else "s",
-                morning=render_events([e for e in events if e["start"] < "12:00"], day),
-                afternoon=render_events([e for e in events if e["start"] >= "12:00"], day))
-    if ahead:
-        inner += '<p class="ahead">{}</p>'.format(esc(ahead))
-    return '<div class="calendar">{}</div>'.format(inner) if inner else ""
 
 
 def render_archive(out_dir, day):

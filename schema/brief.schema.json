@@ -9,8 +9,8 @@
     },
     "todos": {
       "type": "array",
-      "description": "Every verified action, most important first. The page shows three and folds the others.",
-      "items": { "allOf": [{ "$ref": "#/definitions/item" }, { "required": ["task_id", "why_now"] }] }
+      "description": "Every verified action, most important first. The page shows three first, then up to 27 in groups by kind.",
+      "items": { "allOf": [{ "$ref": "#/definitions/item" }, { "required": ["task_id", "why_now", "kind"] }] }
     },
     "in_progress": {
       "type": "array",
@@ -57,6 +57,7 @@
       "required": ["calendar_connected", "events"],
       "properties": {
         "calendar_connected": { "type": "boolean" },
+        "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "description": "The day of the events, when it is not today." },
         "events": {
           "type": "array",
           "items": {
@@ -175,6 +176,11 @@
       "required": ["label", "title", "body", "source_name"],
       "anyOf": [{ "required": ["source_url"] }, { "required": ["meeting_note"] }],
       "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["reply", "review", "pick_up", "follow_up"],
+          "description": "Only for a to-do: the user's next step. reply: answer, confirm or decide. review: approve or comment on a PR, a document or an access request. pick_up: do the work. follow_up: ask another person again, or check work that the user handed over."
+        },
         "task_id": { "$ref": "#/definitions/task_id" },
         "refs": { "$ref": "#/definitions/refs" },
         "evidence": { "$ref": "#/definitions/evidence" },

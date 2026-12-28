@@ -3,6 +3,7 @@
   "todos": [
     {
       "task_id": "search-canary-promote",
+      "kind": "pick_up",
       "refs": [
         "example/search-indexer#86"
       ],
@@ -22,6 +23,7 @@
     },
     {
       "task_id": "billing-access-review-answer",
+      "kind": "review",
       "asked_on": "2026-03-05",
       "label": "Audit",
       "title": "Answer Meera's access review for the billing database",
@@ -34,6 +36,7 @@
     },
     {
       "task_id": "payments-retry-review",
+      "kind": "review",
       "refs": [
         "example/payments-worker#42"
       ],
@@ -52,6 +55,7 @@
     },
     {
       "task_id": "checkout-rollback-plan",
+      "kind": "pick_up",
       "asked_on": "2026-03-13",
       "evidence": [
         {
@@ -74,6 +78,7 @@
     },
     {
       "task_id": "payments-incident-timeline",
+      "kind": "pick_up",
       "asked_on": "2026-03-12",
       "label": "Payments",
       "title": "Write the retry storm timeline for Ravi's incident review",
@@ -92,6 +97,7 @@
     },
     {
       "task_id": "checkout-dry-run-day",
+      "kind": "reply",
       "asked_on": "2026-03-13",
       "label": "Checkout",
       "title": "Tell Asha which day suits the migration dry run",

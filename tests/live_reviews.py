@@ -147,6 +147,7 @@ def main():
         actions = [json.dumps(item) for item in brief["todos"]]
         order = [next((number for number in ("pull/31", "pull/32") if number in item), "other") for item in actions]
         assert order == ["pull/31", "pull/32"], "a PR in a direct message is before a PR for the team: {}".format(order)
+        assert [item["kind"] for item in brief["todos"]] == ["review", "review"]
         items = json.dumps([brief["todos"], brief["in_progress"], brief["updates"]])
         assert "example/billing" not in items, "a request only on GitHub is not in the brief"
         assert brief.get("github_only_reviews") == 2, "two requests are only on GitHub"

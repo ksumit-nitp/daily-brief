@@ -11,7 +11,7 @@ MEETING = {"start": "10:30", "end": "11:00", "title": "Checkout review", "note":
 
 def plan_buttons(*events):
     brief = {"day": {"calendar_connected": True, "events": list(events)}}
-    return render.render_calendar(brief, dt.date(2026, 3, 16)).count(">Plan meeting</a>")
+    return render.render_meetings(brief, "09:00", dt.date(2026, 3, 16)).count(">Plan meeting</a>")
 
 
 class MeetingButtonTest(unittest.TestCase):

@@ -106,21 +106,18 @@
     var now = new Date();
     var pad = function (n) { return (n < 10 ? "0" : "") + n; };
     var today = now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate());
-    if (today !== day) return;
     var hhmm = pad(now.getHours()) + ":" + pad(now.getMinutes());
-    document.querySelectorAll(".event").forEach(function (event) {
-      var start = event.getAttribute("data-start");
-      var end = event.getAttribute("data-end");
-      event.classList.toggle("past", end <= hhmm);
-      event.classList.toggle("now", start <= hhmm && hhmm < end);
-    });
     var next = null;
-    document.querySelectorAll(".next-event").forEach(function (event) {
-      if (!next && event.getAttribute("data-end") > hhmm) next = event;
-      event.hidden = event !== next;
+    var events = document.querySelectorAll('.events[data-day="' + today + '"] .event');
+    if (!events.length) return;
+    events.forEach(function (event) {
+      var end = event.getAttribute("data-end");
+      if (!next && end > hhmm) next = event;
+      event.classList.toggle("past", end <= hhmm);
+      event.classList.toggle("now", event.getAttribute("data-start") <= hhmm && hhmm < end);
+      event.classList.toggle("is-next", event === next);
     });
-    var noNext = document.querySelector(".no-next");
-    if (noNext) noNext.hidden = Boolean(next);
+    document.querySelector(".no-next").hidden = Boolean(next);
   }
   markEvents();
   setInterval(markEvents, 60000);

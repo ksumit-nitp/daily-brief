@@ -5,11 +5,12 @@ A daily work brief, made by Claude Code on your Mac each weekday morning, when y
 The brief reads your Slack, Gmail, GitHub, Notion, Google Drive and Google Calendar. You choose which of them
 it uses. It has three sections:
 
-- **Today**: every action that needs you now, checked and ranked. Three show first, and the others are behind a
-  count, for example **9 more**. Each one says why it matters now, and how long a person waits ("Waiting since
-  5 Mar"). Next to them is your next meeting. The full calendar opens with a click.
-  **Expand all** next to the heading opens all actions, the full calendar and all projects. To open each page
-  that way, set `BRIEF_VIEW=expanded` (see Settings).
+- **Today**: every action that needs you now, checked and ranked. The three most important are under **Do first**.
+  The others are in groups: **Reply and confirm**, **Review**, **Pick up** and **Follow up**. The page shows up to 30
+  actions, and more than that are behind a count. Each one says why it matters now, and how long a person waits
+  ("Waiting since 5 Mar"). Next to them are your meetings. When no meeting is left today, you see those of the
+  next working day. **Expand all** opens all groups and projects. To open each page that way, set
+  `BRIEF_VIEW=expanded` (see Settings).
 - **My work**: the work that you own and that nobody waits for today, in one group for each project, with
   its state, blocker and next step. Eight projects show, and the others are behind a count. At most three
   projects are open: those with a blocker, a stopped deploy or a change. The others are folded. A merged
@@ -174,7 +175,7 @@ Copy `config/local.env.example` to `config/local.env` and change the values:
 | `BRIEF_TIMEOUT_MIN` | `25` | Stop a run after this number of minutes |
 | `BRIEF_ATTEMPTS` | `2` | The number of attempts before the run fails |
 | `BRIEF_OPEN` | `1` | Set to `0` to not open the browser |
-| `BRIEF_VIEW` | `compact` | Set to `expanded` to open each page with all actions, the full calendar and all projects open |
+| `BRIEF_VIEW` | `compact` | Set to `expanded` to open each page with all groups and projects open |
 | `BRIEF_MAX_LOOKBACK_DAYS` | `14` | The longest window, in days, after a gap |
 | `BRIEF_LATER_MIN` | `60` | The minutes to wait before the popup asks again after **Later** |
 | `BRIEF_KEEP_RUN_FILES` | `0` | Set to `1` to keep the prompt, the full result and the Claude session of each run |
@@ -239,7 +240,7 @@ made-up data. They cost money, and those with a made-up `gh` need `jq`.
 | No popup in the morning | Run `daily-brief info`. The popup does not show without a profile, before its time, at the weekend, in away mode, while the screen is locked, or after you skip today. |
 | No brief after **Start now** | The popup asks again with **Retry**. To see the cause, run `daily-brief info`, then `daily-brief logs`. |
 | `out/launchd.log` shows `Operation not permitted` | The folder is in `~/Documents`, `~/Desktop` or `~/Downloads`. macOS stops the job there. Move the folder, for example to `~/work`, and run `bin/install` again from the new place. |
-| **Next meeting** says the calendar is not connected | Connect the Google Calendar connector in claude.ai, then run `daily-brief new`. |
+| **Meetings** says the calendar is not connected | Connect the Google Calendar connector in claude.ai, then run `daily-brief new`. |
 | **Today** says that a source was not checked | Read the `Guard refused` lines in `run.log`. Add a missing read tool to `config/allow-tools.local.txt`. |
 | You skipped today, and now you want the brief | Run `daily-brief`. |
 | The painting does not show | The download failed. The page shows a gradient. The next run tries again. |

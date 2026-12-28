@@ -31,7 +31,7 @@ def today(todos=(), events=(), now="09:30", scan=None, **extra):
 
 
 def before_fold(html):
-    return html.split('<details class="more">')[0]
+    return re.split('<details class="(?:more|over)', html)[0]
 
 
 def titles(html):
@@ -48,15 +48,32 @@ def projects(*items):
 
 
 def shown_meetings(html):
-    return re.findall(r'<div class="next-event"[^>]*(?<! hidden)><span class="when">.*?<strong>(.*?)</strong>', html)
+    return re.findall(r'<li class="event is-next"[^>]*><span class="when">.*?<span class="what">(.*?)</span>', html)
+
+
+def groups(html):
+    found = re.findall(r'<details class="more group"><summary>(.*?)<span class="count">(\d+)</span></summary>(.*?)</details>', html)
+    return [(name, int(count), titles(rows)) for name, count, rows in found]
 
 
 class TodayTest(unittest.TestCase):
-    def test_three_actions_show_and_all_others_are_behind_a_count(self):
-        html = today([todo(n) for n in range(1, 13)])
+    def test_three_actions_are_first_and_the_others_are_in_groups(self):
+        kinds = ["follow_up", "pick_up", "reply", "pick_up", "reply", "follow_up", "review", "reply"]
+        html = today([todo(n, kind=kind) for n, kind in enumerate(kinds, 1)])
         self.assertEqual(titles(before_fold(html)), ["Action 1", "Action 2", "Action 3"])
-        self.assertIn("<summary>9 more</summary>", html)
-        self.assertEqual(titles(html), ["Action {}".format(n) for n in range(1, 13)])
+        self.assertEqual(re.findall(r'<span class="kind">(.*?)</span>', html), ["Follow up", "Pick up", "Reply and confirm"])
+        self.assertEqual(groups(html), [("Reply and confirm", 2, ["Action 5", "Action 8"]), ("Review", 1, ["Action 7"]),
+                                        ("Pick up", 1, ["Action 4"]), ("Follow up", 1, ["Action 6"])])
+
+    def test_action_without_a_kind_is_not_lost(self):
+        self.assertEqual(groups(today([todo(n, kind="dance") for n in range(1, 5)])), [("Other", 1, ["Action 4"])])
+
+    def test_thirty_actions_show_and_the_others_are_not_lost(self):
+        html = today([todo(n, kind="reply") for n in range(1, 34)])
+        self.assertEqual(groups(html)[0][1], 27)
+        self.assertIn('<details class="over"><summary>3 more after the first 30</summary>', html)
+        self.assertEqual(len(titles(html)), 33)
+        self.assertNotIn("more after", today([todo(n, kind="reply") for n in range(1, 31)]))
 
     def test_short_list_has_no_fold(self):
         self.assertNotIn("<details", today([todo(n) for n in range(1, 4)]))
@@ -88,12 +105,24 @@ class TodayTest(unittest.TestCase):
         self.assertIn("<summary><strong>Not fully checked:</strong> Gmail, Notion, GitHub</summary>", html)
         self.assertIn("<p>Notion: 100 tasks &lt;read&gt;.</p>", html)
 
-    def test_calendar_is_folded_and_keeps_every_event(self):
+    def test_meetings_leave_out_personal_events(self):
         html = today([todo(1)], [event("10:00", "10:30", "Standup"), event("14:00", "15:00", "Lunch", can_plan=False)], looking_ahead="Quiet day.")
-        fold = html[html.index("Full calendar, 2 events"):]
-        self.assertIn("Standup", fold)
-        self.assertIn("Lunch", fold)
+        self.assertIn("Standup", html)
+        self.assertNotIn("Lunch", html)
         self.assertIn('<p class="ahead">Quiet day.</p>', html)
+
+    def test_next_working_day_without_meetings_says_so(self):
+        meetings = {"calendar_connected": True, "date": "2026-03-17", "events": [event("13:00", "14:00", "Lunch", can_plan=False)]}
+        html = render.render_today({"todos": [todo(1)], "day": meetings}, "20:00", DAY, {})
+        self.assertIn('<h4>Meetings, Tue 17 Mar</h4><p class="no-next">No meetings.</p>', html)
+
+    def test_meetings_of_the_next_working_day_name_the_day(self):
+        meetings = {"calendar_connected": True, "date": "2026-03-17", "events": [event("08:00", "08:30", "Standup"), event("11:00", "11:30", "Review")]}
+        html = render.render_today({"todos": [todo(1)], "day": meetings}, "20:00", DAY, {})
+        self.assertIn("<h4>Meetings, Tue 17 Mar</h4>", html)
+        self.assertEqual(shown_meetings(html), ["Standup"])
+        self.assertIn('data-day="2026-03-17"', html)
+        self.assertIn('<p class="no-next" hidden>', html)
 
     def test_each_work_button_says_that_claude_does_it(self):
         html = today([todo(1, cta_label="Draft the reply"), todo(2), todo(3, cta_label="Ask Claude")]) + projects(work(1, cta_label="Fix the test"))
@@ -231,7 +260,7 @@ class SchemaTest(unittest.TestCase):
         self.assertEqual(self.sections["updates"]["maxItems"], render.UPDATE_COUNT)
 
     def test_each_section_asks_for_its_reason_and_a_task_id(self):
-        self.assertIn({"required": ["task_id", "why_now"]}, self.sections["todos"]["items"]["allOf"])
+        self.assertIn({"required": ["task_id", "why_now", "kind"]}, self.sections["todos"]["items"]["allOf"])
         self.assertIn({"required": ["task_id", "why_it_matters"]}, self.sections["updates"]["items"]["allOf"])
         self.assertIn("task_id", self.sections["in_progress"]["items"]["required"])
 

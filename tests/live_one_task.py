@@ -179,12 +179,15 @@ def main():
         sections = ("todos", "in_progress", "updates")
         for name in sections:
             for item in brief[name]:
-                print("{} | {} | {} | {} | {}".format(name, item["task_id"], item["title"], item.get("asked_on"), links(item)))
+                print("{} | {} | {} | {} | {} | {}".format(name, item.get("kind"), item["task_id"], item["title"], item.get("asked_on"), links(item)))
         placed = [(name, item) for name in sections for item in brief[name]]
 
         gateway = [(name, item) for name, item in placed if "gateway/issues/21" in links(item) or "/pull/57" in links(item)]
         assert [name for name, _ in gateway] == ["todos"], "the gateway choice must be one action"
         assert gateway[0][1].get("asked_on") == "2026-03-05", "the first ask was on 5 March"
+
+        assert gateway[0][1]["kind"] == "reply", "Nina waits for a decision"
+        assert all(item["kind"] == "pick_up" for name, item in placed if name == "todos" and "payments/issues/31" in links(item)), "the user does this work"
 
         order = [(name, item) for name, item in placed if "releases/issues/5" in links(item)]
         assert [name for name, _ in order] == ["todos"], "the merge order must be one action"
