@@ -1,0 +1,153 @@
+import os
+import subprocess
+import time
+import unittest
+
+from sandbox import DAY, Sandbox
+
+
+def stamp(epoch):
+    return time.strftime("%Y-%m-%d %H:%M", time.localtime(epoch))
+
+
+class RunStateTest(unittest.TestCase):
+    def setUp(self):
+        self.box = Sandbox()
+        self.addCleanup(self.box.close)
+
+    def window_start(self):
+        line = next(line for line in self.box.stub("prompt").splitlines() if line.startswith("- Scan window starts:"))
+        return line.split(": ", 1)[1][:16]
+
+    def info(self):
+        return self.box.run("daily-brief", "info").stdout
+
+    def test_next_scan_starts_when_the_last_published_scan_ended(self):
+        first = self.box.now
+        self.assertEqual(self.box.run("run-brief").returncode, 0)
+        self.box.now += DAY
+        self.assertEqual(self.box.run("run-brief").returncode, 0)
+        self.assertEqual(self.window_start(), stamp(first))
+
+    def test_failed_render_does_not_move_the_checkpoint(self):
+        first = self.box.now
+        self.box.run("run-brief")
+        template = self.box.read("template/brief.html")
+        self.box.now += DAY
+        self.box.write("template/brief.html", "$no_such_field")
+        self.assertEqual(self.box.run("run-brief").returncode, 1)
+        self.box.write("template/brief.html", template)
+        self.box.now += DAY
+        self.assertEqual(self.box.run("run-brief").returncode, 0)
+        self.assertEqual(self.window_start(), stamp(first))
+
+    def test_long_gap_reads_the_whole_lookback_and_says_what_is_missing(self):
+        self.box.run("run-brief")
+        self.box.now += 21 * DAY
+        self.assertEqual(self.box.run("run-brief").returncode, 0)
+        self.assertEqual(self.window_start(), stamp(self.box.now - 14 * DAY))
+        page = self.box.read("out/{}/index.html".format(self.box.day()))
+        self.assertIn("is not in this brief", page)
+
+    def test_page_shows_the_scan_window(self):
+        self.box.run("run-brief", "--since", "2026-03-12 14:05")
+        page = self.box.read("out/{}/index.html".format(self.box.day()))
+        self.assertIn("Covers Thu 12 Mar, 2:05 PM to Mon 16 Mar, 10:00 AM", page)
+
+    def test_failed_refresh_keeps_the_published_brief(self):
+        self.box.run("run-brief")
+        folder = "out/{}/".format(self.box.day())
+        files = ("index.html", "brief.json", "run.json", "scan.json")
+        before = [self.box.read(folder + name) for name in files]
+        os.remove(os.path.join(self.box.stubs, "result"))
+        self.assertEqual(self.box.run("run-brief", "--force", CLAUDE_EXIT="1").returncode, 1)
+        self.assertEqual([self.box.read(folder + name) for name in files], before)
+        self.assertEqual(self.box.run("run-brief", "--render-only").returncode, 0)
+        self.assertIn("the last refresh failed", self.info())
+
+    def test_result_without_all_sections_is_not_published(self):
+        brief = self.box.sample()
+        del brief["todos"]
+        self.box.result(brief)
+        self.assertEqual(self.box.run("run-brief").returncode, 1)
+        self.assertFalse(self.box.exists("out/{}/index.html".format(self.box.day())))
+
+    def test_render_publishes_a_brief_whose_render_failed(self):
+        template = self.box.read("template/brief.html")
+        self.box.write("template/brief.html", "$no_such_field")
+        self.box.run("run-brief")
+        self.box.write("template/brief.html", template)
+        self.assertEqual(self.box.run("run-brief", "--render-only").returncode, 0)
+        self.assertTrue(self.box.exists("out/{}/scan.json".format(self.box.day())))
+        self.assertEqual(self.box.stub("runs"), "run\n")
+        self.assertIn("ready. Run: daily-brief", self.info())
+
+    def test_brief_from_an_older_version_is_a_checkpoint(self):
+        old = "out/{}/".format(self.box.day(-3))
+        self.box.write(old + "index.html", "old page")
+        path = self.box.write(old + "brief.json", "{}")
+        os.utime(path, (self.box.now - 3 * DAY, self.box.now - 3 * DAY))
+        newer = self.box.write("out/{}/brief.json".format(self.box.day(-1)), "{}")
+        os.utime(newer, (self.box.now - DAY, self.box.now - DAY))
+        self.assertEqual(self.box.run("run-brief").returncode, 0)
+        self.assertEqual(self.window_start(), stamp(self.box.now - 3 * DAY))
+
+    def test_popup_offers_retry_after_a_failed_start(self):
+        self.assertEqual(self.box.run("ask", POPUP_ANSWER="Start now", CLAUDE_EXIT="1").returncode, 1)
+        self.assertIn("failed", self.info())
+        self.assertEqual(self.box.run("ask", POPUP_ANSWER="Retry").returncode, 0)
+        self.assertIn("Retry", self.box.stub("popups"))
+        self.assertTrue(self.box.exists("out/{}/index.html".format(self.box.day())))
+        popups = self.box.stub("popups")
+        self.box.run("ask", POPUP_ANSWER="Start now")
+        self.assertEqual(self.box.stub("popups"), popups)
+
+    def test_skip_ends_the_popups_for_the_day(self):
+        self.box.run("ask", POPUP_ANSWER="Skip today")
+        popups = self.box.stub("popups")
+        self.box.run("ask", POPUP_ANSWER="Start now")
+        self.assertEqual(self.box.stub("popups"), popups)
+        self.assertEqual(self.box.stub("runs"), "")
+
+    def test_lock_of_a_dead_run_does_not_block(self):
+        dead = subprocess.Popen(["true"])
+        dead.wait()
+        self.box.write("out/.keep", "")
+        os.symlink(str(dead.pid), self.box.path("out/.lock"))
+        self.box.write("out/.run-state", "{} running {}\n".format(self.box.day(), self.box.now))
+        self.assertIn("failed", self.info())
+        self.assertEqual(self.box.run("ask", POPUP_ANSWER="Retry").returncode, 0)
+        self.assertTrue(self.box.exists("out/{}/index.html".format(self.box.day())))
+        self.assertFalse(self.box.exists("out/.lock"))
+
+    def test_lock_folder_of_an_older_version_does_not_block(self):
+        os.makedirs(self.box.path("out/.lock"))
+        self.assertEqual(self.box.run("run-brief").returncode, 0)
+
+    def test_second_run_stops_while_the_first_one_works(self):
+        hook = '"$ROOT_UNDER_TEST/bin/run-brief" --force; echo "$?" >"$STUB_DIR/second"; "$ROOT_UNDER_TEST/bin/daily-brief" info >"$STUB_DIR/info"'
+        done = self.box.run("run-brief", CLAUDE_HOOK=hook, ROOT_UNDER_TEST=self.box.root)
+        self.assertEqual(done.returncode, 0)
+        self.assertEqual(self.box.stub("second"), "1\n")
+        self.assertIn("the agent is making it now", self.box.stub("info"))
+        self.assertEqual(self.box.stub("runs"), "run\n")
+
+    def test_publish_that_a_crash_cut_is_put_back(self):
+        first = self.box.now
+        self.box.run("run-brief")
+        os.rename(self.box.path("out/" + self.box.day()), self.box.path("out/.old-" + self.box.day()))
+        self.box.now += DAY
+        self.assertEqual(self.box.run("run-brief").returncode, 0)
+        self.assertTrue(self.box.exists("out/{}/index.html".format(self.box.day(-1))))
+        self.assertEqual(self.window_start(), stamp(first))
+
+    def test_nothing_is_left_behind(self):
+        self.box.run("run-brief", CLAUDE_EXIT="1")
+        self.box.run("run-brief")
+        left = [name for name in os.listdir(self.box.path("out")) if name.startswith((".stage", ".old", ".lock"))]
+        self.assertEqual(left, [])
+        self.assertFalse(self.box.exists("out/{}/failed".format(self.box.day())))
+
+
+if __name__ == "__main__":
+    unittest.main()

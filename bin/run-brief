@@ -5,6 +5,7 @@ set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 [ -f "$ROOT/config/local.env" ] && . "$ROOT/config/local.env"
+. "$ROOT/bin/lib.sh"
 
 MODEL="${BRIEF_MODEL:-opus}"
 FALLBACK_MODEL="${BRIEF_FALLBACK_MODEL:-sonnet}"
@@ -13,7 +14,6 @@ EFFORT="${BRIEF_EFFORT:-medium}"
 TIMEOUT_MIN="${BRIEF_TIMEOUT_MIN:-25}"
 ATTEMPTS="${BRIEF_ATTEMPTS:-2}"
 OPEN_PAGE="${BRIEF_OPEN:-1}"
-MAX_LOOKBACK_DAYS="${BRIEF_MAX_LOOKBACK_DAYS:-14}"
 
 usage() { echo 'usage: run-brief [--force] [--no-open] [--render-only] [--since "YYYY-MM-DD[ HH:MM]"]' >&2; exit 2; }
 
@@ -49,12 +49,76 @@ notify() { osascript -e "display notification \"$1\" with title \"Daily brief\""
 open_page() { [ "$OPEN_PAGE" = 1 ] && open "$OUT/index.html"; return 0; }
 
 render() {
-  python3 "$ROOT/bin/render.py" "$OUT/brief.json" "$OUT" --run "$OUT/run.json" --day "$DAY" >>"$LOG" 2>&1 \
-    && ln -sfn "$DAY" "$ROOT/out/latest"
+  local optional=()
+  [ -f "$1/run.json" ] && optional+=(--run "$1/run.json")
+  [ -f "$1/scan.json" ] && optional+=(--scan "$1/scan.json")
+  python3 "$ROOT/bin/render.py" "$1/brief.json" "$1" --day "$DAY" ${optional[@]+"${optional[@]}"} >>"$LOG" 2>&1
+}
+
+STAGE=""
+
+new_stage() { STAGE="$(mktemp -d "$ROOT/out/.stage-XXXXXX")"; }
+
+keep_failed() {
+  rm -rf "$OUT/failed"
+  mv "$STAGE" "$OUT/failed"
+}
+
+# The page, its data and the scan checkpoint change together, or not at all.
+publish() {
+  local old="$ROOT/out/.old-$DAY"
+  cp "$LOG" "$STAGE/run.log" 2>/dev/null
+  mv "$OUT" "$old" || return 1
+  if ! mv "$STAGE" "$OUT"; then
+    mv "$old" "$OUT"
+    return 1
+  fi
+  rm -rf "$old"
+  ln -sfn "$DAY" "$ROOT/out/latest"
+  write_state published
+}
+
+recover_unfinished_publish() {
+  local old day
+  for old in "$ROOT"/out/.old-*; do
+    [ -d "$old" ] || continue
+    day="$ROOT/out/${old##*/.old-}"
+    if [ -f "$day/index.html" ]; then
+      rm -rf "$old"
+    else
+      rm -rf "$day"
+      mv "$old" "$day"
+    fi
+  done
+}
+
+start_run() {
+  if ! take_lock; then
+    log "Another run is active (process $(readlink "$LOCK")). Stopping."
+    exit 1
+  fi
+  trap finish EXIT
+  recover_unfinished_publish
+  rm -rf "$ROOT"/out/.stage-*
+  write_state running
+}
+
+finish() {
+  [ "$(run_state "$DAY")" = running ] && write_state failed
+  rm -rf "$ROOT"/out/.stage-*
+  rm -f "$LOCK"
 }
 
 if [ "$RENDER_ONLY" = 1 ]; then
-  render && open_page
+  if [ -f "$OUT/failed/brief.json" ]; then
+    start_run
+    new_stage && cp "$OUT/failed/"* "$STAGE" && render "$STAGE" && publish && open_page
+  elif [ -f "$OUT/brief.json" ]; then
+    render "$OUT" && open_page
+  else
+    log "There is no brief to render today. Run: daily-brief"
+    exit 1
+  fi
   exit $?
 fi
 
@@ -88,38 +152,25 @@ if ! PROBLEM="$("$ROOT/bin/setup" --check 2>&1)"; then
   exit 1
 fi
 
-LOCK="$ROOT/out/.lock"
-if ! mkdir "$LOCK" 2>/dev/null; then
-  log "Another run holds $LOCK. Stopping."
-  exit 1
-fi
-trap 'rmdir "$LOCK" 2>/dev/null' EXIT
+start_run
+SCAN_END="$(date +%s)"
+find_window "$DAY"
+[ -n "$SINCE_ARG" ] && SINCE="$(date -j -f '%Y-%m-%d %H:%M:%S' "$SINCE_ARG:00" '+%s')"
+SINCE_TEXT="$(date -r "$SINCE" '+%Y-%m-%d %H:%M %Z')"
 
-PREV="$(ls -1 "$ROOT"/out/20??-??-??/brief.json 2>/dev/null | grep -v "/$DAY/" | tail -1 || true)"
-if [ -n "$PREV" ] && [ "$(( ($(date +%s) - $(stat -f %m "$PREV")) / 86400 ))" -gt "$MAX_LOOKBACK_DAYS" ]; then
-  PREV=""
-fi
-if [ -n "$SINCE_ARG" ]; then
-  SINCE="$SINCE_ARG $(date +%Z)"
-elif [ -n "$PREV" ]; then
-  SINCE="$(date -r "$(stat -f %m "$PREV")" '+%Y-%m-%d %H:%M %Z')"
-else
-  BACK=1
-  [ "$(date +%u)" = 1 ] && BACK=3
-  SINCE="$(date -v-"${BACK}"d '+%Y-%m-%d') 09:00 $(date +%Z)"
-fi
-
+new_stage
+WORK="$STAGE"
 {
   cat "$ROOT/prompt/brief.md"
   printf '\n\n# Profile\n\n'
   cat "$ROOT/config/profile.md"
   printf '\n\n# Run context\n\n'
   printf -- '- Now: %s (%s)\n' "$(date '+%A %Y-%m-%d %H:%M %Z')" "$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
-  printf -- '- Scan window starts: %s\n' "$SINCE"
-  if [ -n "$PREV" ]; then printf -- '- Previous brief: %s\n' "$PREV"; else printf -- '- Previous brief: none\n'; fi
-} >"$OUT/prompt.md"
+  printf -- '- Scan window starts: %s\n' "$SINCE_TEXT"
+  if [ -n "$PREV_DAY" ]; then printf -- '- Previous brief: %s\n' "$ROOT/out/$PREV_DAY/brief.json"; else printf -- '- Previous brief: none\n'; fi
+} >"$WORK/prompt.md"
 
-python3 - "$ROOT/prompt/verifier.md" "$VERIFIER_MODEL" >"$OUT/agents.json" <<'PY'
+python3 - "$ROOT/prompt/verifier.md" "$VERIFIER_MODEL" >"$WORK/agents.json" <<'PY'
 import json, sys
 prompt = open(sys.argv[1], encoding="utf-8").read()
 print(json.dumps({"todo-verifier": {
@@ -137,12 +188,16 @@ while IFS= read -r line; do
 done <"$ROOT/config/deny-tools.txt"
 
 extract() {
-  python3 - "$OUT/run.json" "$OUT/brief.json" <<'PY'
+  python3 - "$STAGE/run.json" "$STAGE/brief.json" "$ROOT/schema/brief.schema.json" <<'PY'
 import json, sys
 run = json.load(open(sys.argv[1], encoding="utf-8"))
 brief = run.get("structured_output")
 if run.get("is_error") or not isinstance(brief, dict):
     sys.stderr.write("no brief in result: {}\n".format(str(run.get("result"))[:500]))
+    sys.exit(1)
+missing = [key for key in json.load(open(sys.argv[3], encoding="utf-8"))["required"] if key not in brief]
+if missing:
+    sys.stderr.write("the brief has no {}\n".format(", ".join(missing)))
     sys.exit(1)
 json.dump(brief, open(sys.argv[2], "w", encoding="utf-8"), indent=2, ensure_ascii=False)
 denied = [d.get("tool_name") for d in run.get("permission_denials") or []]
@@ -151,10 +206,15 @@ if denied:
 PY
 }
 
+write_scan() {
+  printf '{"since": %s, "until": %s, "previous_end": %s}\n' "$SINCE" "$SCAN_END" "${PREV_END:-null}" >"$STAGE/scan.json"
+}
+
 cd "$ROOT" || exit 1
 ok=0
 for attempt in $(seq 1 "$ATTEMPTS"); do
-  log "Attempt $attempt: model=$MODEL effort=$EFFORT window from $SINCE"
+  log "Attempt $attempt: model=$MODEL effort=$EFFORT window from $SINCE_TEXT"
+  new_stage && cp "$WORK/prompt.md" "$WORK/agents.json" "$STAGE" || exit 1
   # macOS has no timeout(1); perl's alarm kills claude if it runs too long.
   # Bash keeps Claude's shell off ~/.zshrc: a .zshrc that reads ~/Documents makes macOS ask for Documents access.
   SHELL=/bin/bash perl -e 'alarm shift; exec @ARGV or die "exec failed: $!"' "$((TIMEOUT_MIN * 60))" \
@@ -163,16 +223,17 @@ for attempt in $(seq 1 "$ATTEMPTS"); do
       --permission-mode auto \
       --tools "Read,Grep,Glob,Bash,Agent,ToolSearch" \
       --disallowedTools "${DENY[@]}" \
-      --agents "$OUT/agents.json" \
+      --agents "$STAGE/agents.json" \
       --json-schema "$(cat "$ROOT/schema/brief.schema.json")" \
       --output-format json \
-      <"$OUT/prompt.md" >"$OUT/run.json" 2>>"$LOG"
+      <"$STAGE/prompt.md" >"$STAGE/run.json" 2>>"$LOG"
   status=$?
   if [ "$status" = 0 ] && extract 2>>"$LOG"; then
     ok=1
     break
   fi
   log "Attempt $attempt failed (exit $status)."
+  keep_failed
   [ "$attempt" -lt "$ATTEMPTS" ] && sleep 120
 done
 
@@ -182,12 +243,18 @@ if [ "$ok" != 1 ]; then
   exit 1
 fi
 
-if render; then
-  log "Brief ready: $OUT/index.html"
-  notify "Your brief is ready."
-  open_page
-else
-  log "Render failed. See $LOG"
+write_scan
+if ! render "$STAGE"; then
+  keep_failed
+  log "Render failed. To try again with no agent run: daily-brief render. See $LOG"
   notify "The brief could not be rendered. See out/$DAY/run.log"
   exit 1
 fi
+if ! publish; then
+  log "The brief could not be saved in $OUT."
+  notify "The brief could not be saved. See out/$DAY/run.log"
+  exit 1
+fi
+log "Brief ready: $OUT/index.html"
+notify "Your brief is ready."
+open_page

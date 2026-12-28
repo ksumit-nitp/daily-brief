@@ -8,6 +8,8 @@ TODAY="$(date +%F)"
 AWAY_FILE="$ROOT/out/.away-until"
 ANSWER_FILE="$ROOT/out/.answer"
 LATER_FILE="$ROOT/out/.ask-after"
+[ -f "$ROOT/config/local.env" ] && . "$ROOT/config/local.env"
+. "$ROOT/bin/lib.sh"
 
 if [ -t 1 ]; then BOLD=$'\033[1m' PLAIN=$'\033[0m'; else BOLD="" PLAIN=""; fi
 
@@ -18,22 +20,26 @@ ask_from() {
 }
 
 today_status() {
-  local away_until="" answer="" ask_at
+  local away_until="" answer="" ask_at page="" state
   [ -f "$AWAY_FILE" ] && away_until="$(tr -d '[:space:]' <"$AWAY_FILE")"
   [ "$(cut -d' ' -f1 "$ANSWER_FILE" 2>/dev/null)" = "$TODAY" ] && answer="$(cut -d' ' -f2 "$ANSWER_FILE")"
   ask_at="$(ask_from)"
-  if [ -f "$ROOT/out/$TODAY/index.html" ]; then
+  [ -f "$ROOT/out/$TODAY/index.html" ] && page=1
+  state="$(run_state "$TODAY")"
+  if [ "$state" = running ]; then
+    if [ -n "$page" ]; then echo "ready. The agent is making a new one now"; else echo "the agent is making it now"; fi
+  elif [ -n "$page" ] && [ "$state" = failed ]; then
+    echo "ready, but the last refresh failed at $(state_time). Run: daily-brief logs"
+  elif [ -n "$page" ]; then
     echo "ready. Run: daily-brief"
-  elif [ -d "$ROOT/out/.lock" ]; then
-    echo "the agent is making it now"
+  elif [ "$state" = failed ]; then
+    echo "failed at $(state_time). To try again, run: daily-brief. To see why, run: daily-brief logs"
   elif [ -n "$away_until" ] && [[ ! "$TODAY" > "$away_until" ]]; then
     echo "none, you are away"
   elif [ "$(date +%u)" -gt 5 ]; then
     echo "none at the weekend"
   elif [ "$answer" = skip ]; then
     echo "you skipped today. To make it anyway, run: daily-brief"
-  elif [ -f "$ROOT/out/$TODAY/run.log" ]; then
-    echo "failed. Run: daily-brief logs"
   elif [ -f "$LATER_FILE" ] && [ "$(date +%s)" -lt "$(cat "$LATER_FILE")" ]; then
     echo "not made yet. The popup asks again at $(date -r "$(cat "$LATER_FILE")" +%H:%M)"
   elif [ -z "$ask_at" ]; then
