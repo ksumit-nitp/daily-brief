@@ -78,6 +78,7 @@ class FirstBlockTest(unittest.TestCase):
             schema = json.load(source)
         needed = [part.get("required", []) for part in schema["properties"]["todos"]["items"]["allOf"]]
         self.assertIn(["why_now"], needed)
+        self.assertEqual(schema["properties"]["todos"]["maxItems"], 10)
         self.assertNotIn("allOf", schema["properties"]["updates"]["items"])
 
 

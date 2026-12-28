@@ -45,6 +45,7 @@
     },
     "todos": {
       "type": "array",
+      "maxItems": 10,
       "description": "Verified actions, highest impact first. The page opens with the first three.",
       "items": { "allOf": [{ "$ref": "#/definitions/item" }, { "required": ["why_now"] }] }
     },
@@ -135,6 +136,7 @@
         "title": { "type": "string" },
         "why_now": {
           "type": "string",
+          "minLength": 1,
           "maxLength": 90,
           "description": "Only for a to-do: the deadline, or the reason it matters today."
         },
