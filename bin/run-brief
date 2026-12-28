@@ -66,7 +66,29 @@ keep_failed() {
 }
 
 # The page, its data and the scan checkpoint change together, or not at all.
+drop_run_files() {
+  python3 - "$STAGE" <<'PY'
+import json, os, sys
+stage = sys.argv[1]
+path = os.path.join(stage, "run.json")
+with open(path, encoding="utf-8") as source:
+    run = json.load(source)
+kept = {key: run.get(key) for key in ("duration_ms", "num_turns", "total_cost_usd")}
+kept["denied_tools"] = sorted({str(d.get("tool_name")) for d in run.get("permission_denials") or []})
+with open(path, "w", encoding="utf-8") as out:
+    json.dump(kept, out)
+for name in ("prompt.md", "agents.json", "settings.json"):
+    try:
+        os.remove(os.path.join(stage, name))
+    except FileNotFoundError:
+        pass
+PY
+}
+
 publish() {
+  if [ "$KEEP_RUN_FILES" != 1 ] && [ -f "$STAGE/run.json" ]; then
+    drop_run_files 2>>"$LOG" || return 1
+  fi
   local old="$ROOT/out/.old-$DAY"
   cp "$LOG" "$STAGE/run.log" 2>/dev/null
   mv "$OUT" "$old" || return 1
@@ -153,6 +175,17 @@ if ! PROBLEM="$("$ROOT/bin/setup" --check 2>&1)"; then
   exit 1
 fi
 
+if ! python3 - "$(claude --version 2>>"$LOG")" <<'CLAUDE_VERSION'; then
+import re
+import sys
+
+version = re.match(r"^(\d+)\.(\d+)\.(\d+)", sys.argv[1])
+sys.exit(0 if version and tuple(map(int, version.groups())) >= (2, 1, 295) else 1)
+CLAUDE_VERSION
+  log "The read-only guard needs Claude Code 2.1.295 or later. Run: claude update"
+  exit 1
+fi
+
 if ! printf '{"tool_name": "Write", "tool_input": {}}' | python3 "$ROOT/bin/guard.py" 2>>"$LOG" | grep -q '"deny"'; then
   log "The read-only guard does not work. No brief. Check: python3 $ROOT/bin/guard.py"
   notify "The read-only guard does not work. See out/$DAY/run.log"
@@ -197,7 +230,7 @@ done <"$ROOT/config/deny-tools.txt"
 python3 - "$ROOT/bin/guard.py" "$LOG" >"$WORK/settings.json" <<'PY'
 import json, shlex, sys
 hook = {"type": "command", "command": "python3 {} {}".format(*map(shlex.quote, sys.argv[1:])), "timeout": 10, "onFailure": "block"}
-print(json.dumps({"hooks": {"PreToolUse": [{"matcher": "*", "hooks": [hook]}]}}))
+print(json.dumps({"disableAllHooks": False, "hooks": {"PreToolUse": [{"matcher": "*", "hooks": [hook]}]}}))
 PY
 
 SESSION=()
@@ -224,22 +257,6 @@ PY
 
 write_scan() {
   printf '{"since": %s, "until": %s, "previous_end": %s}\n' "$SINCE" "$SCAN_END" "${PREV_END:-null}" >"$STAGE/scan.json"
-}
-
-drop_run_files() {
-  python3 - "$STAGE" <<'PY'
-import json, os, sys
-stage = sys.argv[1]
-path = os.path.join(stage, "run.json")
-with open(path, encoding="utf-8") as source:
-    run = json.load(source)
-kept = {key: run.get(key) for key in ("duration_ms", "num_turns", "total_cost_usd")}
-kept["denied_tools"] = sorted({str(d.get("tool_name")) for d in run.get("permission_denials") or []})
-with open(path, "w", encoding="utf-8") as out:
-    json.dump(kept, out)
-for name in ("prompt.md", "agents.json", "settings.json"):
-    os.remove(os.path.join(stage, name))
-PY
 }
 
 cd "$ROOT" || exit 1
@@ -284,7 +301,6 @@ if ! render "$STAGE"; then
   notify "The brief could not be rendered. See out/$DAY/run.log"
   exit 1
 fi
-[ "$KEEP_RUN_FILES" = 1 ] || drop_run_files 2>>"$LOG"
 if ! publish; then
   log "The brief could not be saved in $OUT."
   notify "The brief could not be saved. See out/$DAY/run.log"

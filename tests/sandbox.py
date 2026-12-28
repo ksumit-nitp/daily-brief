@@ -12,6 +12,10 @@ DAY = 86400
 
 STUBS = {
     "claude": """#!/bin/bash
+if [ "$1" = --version ]; then
+    printf '%s\\n' "${CLAUDE_VERSION_UNDER_TEST:-2.1.295 (Claude Code)}"
+    exit 0
+fi
 cat >"$STUB_DIR/prompt"
 printf '%s\\n' "$@" >"$STUB_DIR/args"
 echo run >>"$STUB_DIR/runs"

@@ -1,6 +1,6 @@
 # The only tools that the brief agent can use. One exact name per line. bin/guard.py refuses all others.
 # Put more read tools, for example from a company plugin, in config/allow-tools.local.txt (not in git).
-# Bash is not in this list: bin/guard.py allows only read-only gh commands, date, and simple text filters.
+# Bash is not in this list. The guard accepts one read-only gh or date command per call.
 
 Read
 Grep

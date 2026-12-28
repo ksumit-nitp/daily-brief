@@ -10,14 +10,13 @@ import guard
 
 ALLOWED = [
     "gh search prs --author=@me --state=open --limit 50",
-    "gh pr view https://github.com/example/web-app/pull/3 --json reviews,comments | jq -r '.reviews[] | .state'",
-    "gh pr view 3 -R example/web-app --json title 2>/dev/null; gh pr view 4 -R example/web-app --json title 2>&1 | head -5",
-    "gh api 'repos/example/web-app/compare/abc...def' --jq .status",
-    "gh api --method GET search/issues -f q='is:open mentions:@me'",
-    "gh api graphql -f query='query($n: Int!) { viewer { login } }' -F n=3",
-    'date; echo "--- mine" && gh issue view 12',
-    "gh search issues --mentions=@me \\\n  --updated='>=2026-03-12'",
-    "gh pr list | sort -k2,2nr | cut -d: -f1",
+    "gh pr view https://github.com/example/web-app/pull/3 --json reviews,comments --jq '.reviews[] | .state'",
+    "gh pr view 3 -R example/web-app --json title",
+    "gh api repos/example/web-app/compare/abc...def --jq .status",
+    "gh api --method GET search/issues -f 'q=is:open mentions:@me'",
+    "gh search issues --mentions=@me '--updated=>=2026-03-12'",
+    "date",
+    "date -u -r 0 +%F",
 ]
 
 REFUSED = [
@@ -80,6 +79,14 @@ class GuardTest(unittest.TestCase):
         for command in REFUSED:
             with self.subTest(command):
                 self.assertTrue(refusal("Bash", command=command))
+
+    def test_only_one_command_and_read_only_date_queries(self):
+        for command in ("date; date", "gh pr view 3 | head", "date -j", "gh api graphql"):
+            with self.subTest(command):
+                self.assertTrue(refusal("Bash", command=command))
+
+    def test_shell_requires_sandboxing(self):
+        self.assertTrue(refusal("Bash", command="date +%F", dangerouslyDisableSandbox=True))
 
     def test_tools_are_refused_by_default(self):
         self.assertEqual(refusal("mcp__claude_ai_Slack__slack_read_thread"), "")

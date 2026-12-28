@@ -61,7 +61,7 @@ All output stays on your Mac, in `out/YYYY-MM-DD/`:
 - The claude.ai connectors for the tools that you use: Slack, Gmail, Google Drive, Notion and Google
   Calendar. Connect them in claude.ai settings, or with `/mcp` in Claude Code.
 - `gh`, signed in to GitHub, if you use GitHub.
-- Python 3.8 or later (only the standard library).
+- Python 3.8 or later (only the standard library). The read-only hook requires Claude Code 2.1.295 or later.
 
 ## Set up
 
@@ -162,7 +162,7 @@ To see the exact prompt of each run in `out/YYYY-MM-DD/prompt.md`, set `BRIEF_KE
   classifier approves each tool call. It refuses risky actions, for example sending a message.
 - A hook, `bin/guard.py`, sees each tool call before it runs, also the calls of the to-do verifier. It
   refuses each tool that is not in `config/allow-tools.txt`, so a new connector is blocked until you add its
-  read tools. In Bash it accepts only read-only `gh` commands, `date` and simple text filters. If the hook
+  read tools. Bash accepts one read-only `gh` or `date` command at a time. If the hook
   does not work, there is no run.
 - To allow more read tools, for example from a company plugin, put their exact names in
   `config/allow-tools.local.txt`. That file is not in git.

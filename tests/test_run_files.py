@@ -41,6 +41,22 @@ class RunFilesTest(unittest.TestCase):
         self.assertIn("in 1.0 min, 3 turns", self.box.read(self.folder + "index.html"))
         self.assertEqual(self.box.run("run-brief", "--render-only").returncode, 0)
 
+    def test_render_retry_also_discards_full_run_data(self):
+        template = self.box.read("template/brief.html")
+        self.box.write("template/brief.html", "$invalid_template")
+        self.box.result(self.box.sample(), result="private text")
+        self.assertEqual(self.box.run("run-brief").returncode, 1)
+        self.box.write("template/brief.html", template)
+        self.assertEqual(self.box.run("run-brief", "--render-only").returncode, 0)
+        self.assertFalse(self.box.exists(self.folder + "prompt.md"))
+        self.assertNotIn("private text", self.box.read(self.folder + "run.json"))
+
+    def test_old_claude_does_not_start_a_run_without_failure_blocking(self):
+        result = self.box.run("run-brief", CLAUDE_VERSION_UNDER_TEST="2.1.294 (Claude Code)")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("2.1.295 or later", result.stderr)
+        self.assertEqual(self.box.stub("runs"), "")
+
     def test_setting_keeps_all_run_files(self):
         self.box.result(self.box.sample(), result="full text")
         self.box.run("run-brief", BRIEF_KEEP_RUN_FILES="1")

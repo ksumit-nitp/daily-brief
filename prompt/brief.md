@@ -18,10 +18,10 @@ unclear, keep reading or leave the item out. An item you could not confirm is wo
 - Use Bash only for read-only `gh` commands (`gh search ...`, `gh pr view ...`, `gh pr list ...`,
   `gh pr checks ...`, `gh issue view ...`, `gh api` with GET only) and for `date`. Nothing else.
 - Do not write or edit files. Your only output is the final JSON.
-- A guard refuses every other tool and command. In Bash it accepts several commands with `;` between them, and
-  pipes to `jq`, `head`, `tail`, `grep`, `cut`, `tr`, `sort` or `wc`. It refuses loops, variables, `$(...)`
-  and redirects to files. Put jq filters in single quotes. If it refuses a tool, use a different read tool
-  or add a line to `gaps`; do not look for a way around it.
+- A guard accepts one command at a time. Quote complete arguments that contain spaces or shell
+  punctuation, for example `gh search prs '--merged-at=>=2026-03-12'`. Use `--jq` on GitHub queries
+  that support it to filter results. If a source cannot be read, add it to `gaps`.
+
 
 ## Inputs you get
 

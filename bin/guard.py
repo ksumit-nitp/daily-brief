@@ -7,12 +7,12 @@ Claude Code sends the call as JSON on stdin. No output lets the call go on to th
 """
 import json
 import re
+import shlex
 import sys
 import time
 from pathlib import Path
 
 CONFIG = Path(__file__).resolve().parent.parent / "config"
-FILTERS = {"echo", "printf", "jq", "head", "tail", "wc", "grep", "cut", "tr", "sort", "date", "true"}
 GH_READS = {
     "search": {"prs", "issues", "commits", "repos", "code"},
     "pr": {"view", "list", "checks", "diff", "status"},
@@ -24,73 +24,23 @@ GH_READS = {
 }
 API_SWITCHES = {"--paginate", "--slurp", "--include", "-i", "--silent"}
 API_VALUES = {"--jq", "-q", "--template", "-t", "--cache"}
-HARMLESS_REDIRECT = re.compile(r"2>\s*(?:/dev/null|&1)(?=[\s;|&]|$)")
+REST_PATH = re.compile(r"/?(?:repos|search|user|orgs|notifications)(?:/[A-Za-z0-9_.-]+)*(?:\?[^#\s]*)?\Z")
 
 
 class Refused(Exception):
     pass
 
 
-def split_command(command):
-    """Return the simple commands in a shell line as word lists. Refuse all shell syntax that can hide a command."""
-    commands, words, word = [], [], None
-    text = command.replace("\\\n", " ")
-    i = 0
-    while i < len(text):
-        char = text[i]
-        if char == "'":
-            end = text.find("'", i + 1)
-            if end < 0:
-                raise Refused("a quote is not closed")
-            word = (word or "") + text[i + 1:end]
-            i = end + 1
-        elif char == '"':
-            word = word or ""
-            i += 1
-            while i < len(text) and text[i] != '"':
-                if text[i] in "$`":
-                    raise Refused("no variables or command substitution; put the text in single quotes")
-                if text[i] == "\\" and text[i + 1:i + 2] in ('"', "\\"):
-                    i += 1
-                word += text[i]
-                i += 1
-            if i >= len(text):
-                raise Refused("a quote is not closed")
-            i += 1
-        elif char in " \t;|&\n" or (word is None and HARMLESS_REDIRECT.match(text, i)):
-            if word is not None:
-                words.append(word)
-                word = None
-            redirect = HARMLESS_REDIRECT.match(text, i)
-            if redirect:
-                i = redirect.end()
-                continue
-            if char not in " \t":
-                if char == "&" and text[i:i + 2] != "&&":
-                    raise Refused("no background commands")
-                if text[i:i + 2] in ("&&", "||"):
-                    i += 1
-                commands.append(words)
-                words = []
-            i += 1
-        elif char in "$`(){}<>#*[\\":
-            raise Refused("no loops, variables, substitution, redirects or comments; "
-                          "put jq filters in single quotes, and write several commands with ; between them")
-        else:
-            word = (word or "") + char
-            i += 1
-    if word is not None:
-        words.append(word)
-    commands.append(words)
-    return [words for words in commands if words]
-
-
-def check_graphql(fields):
-    queries = [value for name, value in fields if name == "query"]
-    if len(queries) != 1 or re.search(r"\b(?:mutation|subscription)\b", queries[0]):
-        raise Refused("gh api graphql is only for one query")
-    if any(value.startswith("@") for _, value in fields):
-        raise Refused("gh api cannot read a field from a file")
+def command_words(command):
+    """Accept only a single command whose shell text exactly represents its arguments."""
+    line = command.strip()
+    try:
+        words = shlex.split(line)
+    except ValueError:
+        raise Refused("a quote is not closed") from None
+    if not words or line != shlex.join(words):
+        raise Refused("use one command with no shell operators and single-quote each complete argument that needs it")
+    return words
 
 
 def check_api(args):
@@ -119,13 +69,13 @@ def check_api(args):
             endpoint = arg
         else:
             raise Refused("gh api takes one endpoint")
-    if not endpoint or "://" in endpoint:
-        raise Refused("gh api needs a path, not a full address")
-    if endpoint.strip("/").split("?")[0] == "graphql":
-        check_graphql(fields)
-    elif fields and not explicit_get:
-        raise Refused("gh api fields send a POST; put them in the address, or add --method GET")
-    elif any(value.startswith("@") for _, value in fields):
+    if not endpoint or not REST_PATH.fullmatch(endpoint):
+        raise Refused("gh api takes a GitHub REST path from repos, search, user, orgs or notifications")
+    if any(part in {".", ".."} for part in endpoint.split("?", 1)[0].split("/")):
+        raise Refused("gh api takes a direct GitHub REST path")
+    if fields and not explicit_get:
+        raise Refused("gh api fields need an explicit GET")
+    if any(value.startswith("@") for _, value in fields):
         raise Refused("gh api cannot read a field from a file")
 
 
@@ -137,12 +87,19 @@ def check_command(words):
             check_api(args[1:])
         elif len(args) < 2 or args[1] not in GH_READS.get(group, ()):
             raise Refused("gh {} is not a read command".format(" ".join(args[:2])))
-        elif any(arg == "-w" or arg.startswith("--web") for arg in args):
+        elif any(arg.startswith("--web") or
+                 (arg.startswith("-") and not arg.startswith("--") and "w" in arg.split("=", 1)[0])
+                 for arg in args):
             raise Refused("do not open a browser")
-    elif name not in FILTERS:
-        raise Refused("{} is not allowed; use only gh, date, {}".format(name, ", ".join(sorted(FILTERS - {"date", "true"}))))
-    elif name == "sort" and not all(re.fullmatch(r"-[bdfgnru]+|-k[\d.,]+[nr]*", arg) for arg in args):
-        raise Refused("sort takes only -b -d -f -g -n -r -u and -kN")
+    elif name == "date":
+        if args[:1] == ["-u"]:
+            args = args[1:]
+        if args[:1] == ["-r"] and len(args) > 1 and re.fullmatch(r"-?\d+", args[1]):
+            args = args[2:]
+        if args and not (len(args) == 1 and args[0].startswith("+")):
+            raise Refused("date may only display a time")
+    else:
+        raise Refused("{} is not allowed; use only a read-only gh query or date".format(name))
 
 
 def allowed_tools():
@@ -150,15 +107,19 @@ def allowed_tools():
     for path in (CONFIG / "allow-tools.txt", CONFIG / "allow-tools.local.txt"):
         if path.exists():
             lines = path.read_text(encoding="utf-8").splitlines()
-            names.update(line.split("#")[0].strip() for line in lines)
-    return names - {"", "Bash"}
+            declared = {line.split("#")[0].strip() for line in lines}
+            if path.name == "allow-tools.local.txt":
+                declared = {name for name in declared if name.startswith("mcp__")}
+            names.update(declared)
+    return names - {"", "Bash", "PowerShell", "Monitor"}
 
 
 def check(call):
     tool, given = call["tool_name"], call.get("tool_input") or {}
     if tool == "Bash":
-        for words in split_command(given["command"]):
-            check_command(words)
+        if given.get("dangerouslyDisableSandbox"):
+            raise Refused("the shell command must stay sandboxed")
+        check_command(command_words(given["command"]))
     elif tool not in allowed_tools():
         raise Refused("{} is not on the read-only list".format(tool))
     elif tool == "Agent" and given.get("isolation"):
