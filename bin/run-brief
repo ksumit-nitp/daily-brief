@@ -296,9 +296,12 @@ SESSION=()
 extract() {
   python3 - "$STAGE/run.json" "$STAGE/brief.json" "$ROOT/schema/brief.schema.json" <<'PY'
 import json, sys
-run = json.load(open(sys.argv[1], encoding="utf-8"))
+try:
+    run = json.load(open(sys.argv[1], encoding="utf-8"))
+except ValueError:
+    sys.exit("Claude gave no result")
 brief = run.get("structured_output")
-if run.get("is_error") or not isinstance(brief, dict):
+if not isinstance(brief, dict):
     sys.stderr.write("no brief in result: {}\n".format(str(run.get("result"))[:500]))
     sys.exit(1)
 missing = [key for key in json.load(open(sys.argv[3], encoding="utf-8"))["required"] if key not in brief]
@@ -347,7 +350,8 @@ for attempt in $(seq 1 "$ATTEMPTS"); do
       --output-format json \
       <"$STAGE/prompt.md" >"$STAGE/run.json" 2>>"$LOG" 9>&-
   status=$?
-  if [ "$status" = 0 ] && extract 2>>"$LOG"; then
+  if extract 2>>"$LOG"; then
+    [ "$status" = 0 ] || log "Claude reported an error after the brief was complete (exit $status). The brief is kept."
     ok=1
     break
   fi

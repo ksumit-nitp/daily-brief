@@ -21,6 +21,7 @@ unclear, keep reading or leave the item out. An item you could not confirm is wo
 - A guard accepts one command at a time. Quote complete arguments that contain spaces or shell
   punctuation, for example `gh search prs '--merged-at=>=2026-03-12'`. Use `--jq` on GitHub queries
   that support it to filter results. If a source cannot be read, add it to `gaps`.
+- If auto mode gives no verdict for a read, make the same call again, alone in its response.
 
 
 ## Inputs you get
@@ -72,10 +73,15 @@ A list tool returns only its first page. Read the next pages until there is no m
 are older than you need. Read at most 500 rows of one list. If more are left, add a line to `gaps` that says
 how many you read.
 
-- **Slack**: direct messages to the user; mentions of the user; threads they posted in that have new
-  replies; the channels listed in the profile. Use the user's Slack ID from the profile for searches.
+- **Slack**: direct messages to the user; mentions of the user; the user's own messages, which hold promises and
+  answers; threads they posted in that have new replies; the channels listed in the profile. Use the user's Slack
+  ID from the profile for searches.
   If the profile has only a handle, a name or an email, find the ID with the Slack user search first, and
   make sure that it is the same person.
+  One search returns at most 20 messages. Read each of the first three lists back to the start of the window:
+  search each day of the window separately, with all days in parallel, in the short format (`response_format:
+  concise`, `include_context: false`), and follow the cursor. A search for a word, or one chat, does not replace
+  this. If you stop before the start of the window, add a line to `gaps` with the time that you reached.
   Look for PRs that need the user's review: a PR link in a direct message to them, in a message that tags them,
   and in a message that tags their team. The `Review channel` line of the profile names the channel and the team
   tag. Without that line, use a team tag only when its name matches the profile's `Team`.
@@ -97,7 +103,10 @@ how many you read.
   get the next page with `start_cursor` or, in SQL, with `LIMIT 100 OFFSET 100`, then `OFFSET 200`. The
   candidates are the rows that changed in the window, that are due, and that wait for the user's review or
   decision, even when they did not change. Open the page and the comments of a candidate before you put it in
-  the brief.
+  the brief. Do not leave out a row that waits for the user's answer because its priority is low. Make the urgent
+  ones to-dos of their own, and join the others into one to-do ("Answer 6 questions on your task board") with a
+  link to each page in `evidence`. For the joined to-do the rows are enough: do not open its pages, and ask its
+  verifier for one query on the database. Leave out a row that must first wait for a date or for another person.
 - **Google Drive**: docs shared with the user or commented on in the window, when they tie to a project, a
   direct ask or a meeting of today or the next working day. Read their content and their comments
   (`includeComments` in the Drive connector). In a large sheet, read only the rows that name the user or their

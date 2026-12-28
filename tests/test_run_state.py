@@ -65,6 +65,19 @@ class RunStateTest(unittest.TestCase):
         self.assertEqual(self.box.run("run-brief", "--render-only").returncode, 0)
         self.assertIn("the last refresh failed", self.info())
 
+    def test_complete_brief_is_kept_when_claude_then_reports_an_error(self):
+        self.box.result(self.box.sample(), is_error=True, errors=["Auto mode could not check some actions"])
+        done = self.box.run("run-brief", CLAUDE_HOOK='cat "$STUB_DIR/result"; exit 1', BRIEF_ATTEMPTS="2")
+        self.assertEqual(done.returncode, 0)
+        self.assertEqual(self.box.stub("runs"), "run\n")
+        self.assertTrue(self.box.exists("out/{}/index.html".format(self.box.day())))
+
+    def test_error_without_a_brief_uses_the_next_attempt(self):
+        self.box.result(None, is_error=True, result="API error")
+        done = self.box.run("run-brief", CLAUDE_HOOK='cat "$STUB_DIR/result"; exit 1', BRIEF_ATTEMPTS="2")
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(self.box.stub("runs"), "run\nrun\n")
+
     def test_failed_publish_restores_the_previous_brief(self):
         self.assertEqual(self.box.run("run-brief").returncode, 0)
         folder = "out/{}/".format(self.box.day())

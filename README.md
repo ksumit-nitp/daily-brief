@@ -53,7 +53,7 @@ work yet.
    the Art Institute of Chicago.
 5. `bin/run-brief` puts the page, its data and the scan window in `out/YYYY-MM-DD/` in one step, and only
    if all of them are good. A run that fails does not change the last good brief, and the next scan still
-   starts where the last good scan ended.
+   starts where the last good scan ended. If Claude reports an error after the brief is complete, the brief is kept.
 6. The page opens in your default browser. You also get a macOS notification.
 
 All output stays on your Mac, in `out/YYYY-MM-DD/`:
@@ -73,7 +73,7 @@ All output stays on your Mac, in `out/YYYY-MM-DD/`:
 ## Requirements
 
 - macOS, with [Claude Code](https://code.claude.com/docs/en/setup) (`claude`) signed in.
-- Each run uses your Claude plan or credit. A run on a busy day can cost several dollars. `run.json` shows the
+- Each run uses your Claude plan or credit. A run on a busy day can cost more than $10. `run.json` shows the
   cost of each run.
 - The claude.ai connectors for the tools that you use: Slack, Gmail, Google Drive, Notion and Google
   Calendar. Connect them in claude.ai settings, or with `/mcp` in Claude Code.
@@ -146,7 +146,8 @@ Add `--no-open` to `daily-brief` or `daily-brief new` to keep the browser closed
   your profile. Then a request that is only on GitHub is not an action: the end of the page shows how many
   there are.
 - **Long lists:** it reads all pages, up to 500 rows of one list.
-- **Your tasks:** a task that waits for your review or decision counts, even when nothing in it changed.
+- **Your tasks:** a task that waits for your review or decision counts, even when nothing in it changed. The
+  less urgent ones are together in one action, with a link to each.
 - **What it could not read:** the top of **Today** names a source that failed, or a list that it did not finish. The next brief reads that part first.
 
 ## Weekends and leave

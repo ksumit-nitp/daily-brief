@@ -31,8 +31,9 @@ cat >"$STUB_DIR/prompt"
 printf '%s\\n' "$@" >"$STUB_DIR/args"
 echo run >>"$STUB_DIR/runs"
 [ -n "${CLAUDE_HOOK:-}" ] && eval "$CLAUDE_HOOK"
+[ "${CLAUDE_EXIT:-0}" = 0 ] || exit "$CLAUDE_EXIT"
 [ -f "$STUB_DIR/result" ] && cat "$STUB_DIR/result"
-exit "${CLAUDE_EXIT:-0}"
+exit 0
 """,
     "osascript": """#!/bin/bash
 [ "$1" = - ] || exit 0
