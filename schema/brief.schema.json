@@ -1,89 +1,41 @@
 {
   "type": "object",
   "additionalProperties": false,
-  "required": ["greeting", "priorities", "todos", "in_progress", "updates", "day", "looking_ahead", "sources", "items_read"],
+  "required": ["greeting", "todos", "in_progress", "updates", "day", "looking_ahead", "sources", "items_read"],
   "properties": {
     "greeting": {
       "type": "string",
       "description": "One or two warm, playful sentences about the shape of the day. No specific items."
     },
-    "push_forward": {
-      "type": "array",
-      "description": "Work that Claude can move forward for the user, most valuable first.",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["label", "title", "body", "source_name", "cta_label", "cta_prompt"],
-        "anyOf": [{ "required": ["source_url"] }, { "required": ["meeting_note"] }],
-        "properties": {
-          "label": { "type": "string" },
-          "title": { "type": "string" },
-          "body": { "type": "string" },
-          "source_url": { "type": "string", "pattern": "^https://" },
-          "meeting_note": { "$ref": "#/definitions/meeting_note" },
-          "source_name": { "type": "string" },
-          "cta_label": { "type": "string", "maxLength": 28 },
-          "cta_prompt": { "type": "string" }
-        }
-      }
-    },
-    "priorities": {
-      "type": "array",
-      "description": "The user's top streams of work right now, most important first.",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["title", "status", "next_step"],
-        "properties": {
-          "title": { "type": "string" },
-          "status": { "type": "string" },
-          "next_step": { "type": "string" },
-          "source_url": { "type": "string", "pattern": "^https://" },
-          "source_name": { "type": "string" },
-          "cta_label": { "type": "string", "maxLength": 28 },
-          "cta_prompt": { "type": "string" }
-        }
-      }
-    },
     "todos": {
       "type": "array",
-      "maxItems": 10,
-      "description": "Verified actions, highest impact first. The page opens with the first three.",
-      "items": { "allOf": [{ "$ref": "#/definitions/item" }, { "required": ["why_now"] }] }
+      "description": "Every verified action, most important first. The page shows three and folds the others.",
+      "items": { "allOf": [{ "$ref": "#/definitions/item" }, { "required": ["task_id", "why_now"] }] }
     },
     "in_progress": {
       "type": "array",
-      "description": "Work the user owns that is under way and needs them to continue it.",
+      "description": "Work the user owns that nobody waits for today. The page groups it by label.",
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["label", "title", "stage", "state", "next_step", "source_name"],
+        "required": ["task_id", "label", "title", "stage", "state", "next_step", "source_name"],
         "anyOf": [{ "required": ["source_url"] }, { "required": ["meeting_note"] }],
         "properties": {
-          "label": { "type": "string" },
+          "task_id": { "$ref": "#/definitions/task_id" },
+          "refs": { "$ref": "#/definitions/refs" },
+          "evidence": { "$ref": "#/definitions/evidence" },
+          "label": { "type": "string", "description": "The project. Use the same text for all items of one project." },
           "title": { "type": "string" },
           "stage": { "type": "string", "enum": ["ready", "blocked", "waiting", "in_progress", "draft"] },
           "state": { "type": "string", "maxLength": 40 },
-          "deploy": {
-            "type": "object",
-            "description": "Only for a merged PR of a service that is deployed: what the newest production release shows about this PR.",
-            "additionalProperties": false,
-            "required": ["contains_pr", "result"],
-            "properties": {
-              "contains_pr": {
-                "type": "string",
-                "enum": ["yes", "no", "unknown"],
-                "description": "Whether the deployed commit or artifact includes the PR. A later release of the same service is not a yes."
-              },
-              "result": { "type": "string", "enum": ["succeeded", "paused", "failed", "unknown"] },
-              "version": { "type": "string", "description": "The deployed commit, tag or image." },
-              "environment": { "type": "string", "description": "Use production for a verified production target, including its aliases." },
-              "full_rollout": { "type": "boolean", "description": "True only with evidence that the release reached all of production." },
-              "proof": { "type": "string", "maxLength": 120, "description": "How you know that this version does or does not include the PR." },
-              "url": { "type": "string", "pattern": "^https://", "description": "The deploy message, run or release that you read." },
-              "source_name": { "type": "string" }
-            }
+          "changed": {
+            "type": "string",
+            "maxLength": 90,
+            "description": "What changed since the last brief. Leave it out if nothing that matters changed. The page opens the project."
           },
+          "blocker": { "type": "string", "maxLength": 120, "description": "What stops the work. Leave it out if nothing does." },
+          "deploy": { "$ref": "#/definitions/deploy" },
+          "asked_on": { "$ref": "#/definitions/asked_on" },
           "next_step": { "type": "string" },
           "source_url": { "type": "string", "pattern": "^https://" },
           "meeting_note": { "$ref": "#/definitions/meeting_note" },
@@ -95,8 +47,9 @@
     },
     "updates": {
       "type": "array",
+      "maxItems": 5,
       "description": "News from others. The page shows each cta_prompt as More info, so cta_label is not used.",
-      "items": { "$ref": "#/definitions/item" }
+      "items": { "allOf": [{ "$ref": "#/definitions/item" }, { "required": ["task_id", "why_it_matters"] }] }
     },
     "day": {
       "type": "object",
@@ -150,6 +103,55 @@
     }
   },
   "definitions": {
+    "asked_on": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+      "description": "The date of the original ask or promise, not of the last reminder."
+    },
+    "deploy": {
+      "type": "object",
+      "description": "Only for a to-do or work item about a merged PR of a service that is deployed: what the newest production release shows about this PR.",
+      "additionalProperties": false,
+      "required": ["contains_pr", "result"],
+      "properties": {
+        "contains_pr": {
+          "type": "string",
+          "enum": ["yes", "no", "unknown"],
+          "description": "Whether the deployed commit or artifact includes the PR. A later release of the same service is not a yes."
+        },
+        "result": { "type": "string", "enum": ["succeeded", "paused", "failed", "unknown"] },
+        "version": { "type": "string", "description": "The deployed commit, tag or image." },
+        "environment": { "type": "string", "description": "Use production for a verified production target, including its aliases." },
+        "full_rollout": { "type": "boolean", "description": "True only with evidence that the release reached all of production." },
+        "proof": { "type": "string", "maxLength": 120, "description": "How you know that this version does or does not include the PR." },
+        "url": { "type": "string", "pattern": "^https://", "description": "The deploy message, run or release that you read." },
+        "source_name": { "type": "string" }
+      }
+    },
+    "task_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{2,59}$",
+      "description": "The task and its outcome, for example ops-41-choose-gateway. The same task keeps it in each brief."
+    },
+    "refs": {
+      "type": "array",
+      "description": "The PRs and tickets that the item acts on or waits for, not the ones that it only mentions.",
+      "items": { "type": "string", "pattern": "^([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[0-9]+|[A-Z][A-Z0-9]+-[0-9]+)$" }
+    },
+    "evidence": {
+      "type": "array",
+      "maxItems": 15,
+      "description": "The other sources of the same task, for example the Slack thread, the PR and the ticket.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "url"],
+        "properties": {
+          "name": { "type": "string", "maxLength": 40 },
+          "url": { "type": "string", "pattern": "^https://" }
+        }
+      }
+    },
     "meeting_note": {
       "type": "object",
       "description": "Evidence in a local meeting transcript or summary, for an item that may have no link.",
@@ -172,6 +174,9 @@
       "required": ["label", "title", "body", "source_name"],
       "anyOf": [{ "required": ["source_url"] }, { "required": ["meeting_note"] }],
       "properties": {
+        "task_id": { "$ref": "#/definitions/task_id" },
+        "refs": { "$ref": "#/definitions/refs" },
+        "evidence": { "$ref": "#/definitions/evidence" },
         "label": { "type": "string" },
         "emphasis": { "type": "boolean" },
         "title": { "type": "string" },
@@ -180,6 +185,14 @@
           "minLength": 1,
           "maxLength": 90,
           "description": "Only for a to-do: the deadline, or the reason it matters today."
+        },
+        "deploy": { "$ref": "#/definitions/deploy" },
+        "asked_on": { "$ref": "#/definitions/asked_on" },
+        "why_it_matters": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Only for an update: what it means for the user's work."
         },
         "body": { "type": "string" },
         "source_url": { "type": "string", "pattern": "^https://" },

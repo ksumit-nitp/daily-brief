@@ -16,6 +16,8 @@ import sys
 import urllib.parse
 from pathlib import Path
 
+import tasks
+
 ROOT = Path(__file__).resolve().parent.parent
 TEMPLATE_DIR = ROOT / "template"
 PAINTINGS_DIR = ROOT / "paintings"
@@ -40,6 +42,15 @@ def source_key(name):
     return key if key in KNOWN_SOURCES else "other"
 
 
+def link_key(link):
+    host = urllib.parse.urlsplit(link["url"]).netloc
+    for part, key in (("slack.com", "slack"), ("mail.google.com", "gmail"), ("github.com", "github"), ("notion", "notion"),
+                      ("docs.google.com", "drive"), ("drive.google.com", "drive"), ("calendar.google.com", "calendar")):
+        if part in host:
+            return key
+    return link.get("name")
+
+
 def note_text(item):
     """Name the meeting, day and time of a meeting_note, or return an empty string if it is not usable."""
     note = item.get("meeting_note")
@@ -49,7 +60,7 @@ def note_text(item):
         day = dt.date.fromisoformat(str(note.get("date")))
     except ValueError:
         return ""
-    parts = [str(note["meeting"]), "{} {}".format(day.strftime("%a"), day.strftime("%d %b").lstrip("0")), str(note.get("time") or "")]
+    parts = [str(note["meeting"]), "{} {}".format(day.strftime("%a"), fmt_day(day)), str(note.get("time") or "")]
     return ", ".join(part for part in parts if part)
 
 
@@ -69,9 +80,13 @@ def fmt_time(hhmm):
     return "{}:{:02d} {}".format(hour12, minute, suffix)
 
 
+def fmt_day(date):
+    return date.strftime("%d %b").lstrip("0")
+
+
 def fmt_moment(epoch):
     moment = dt.datetime.fromtimestamp(epoch)
-    return "{} {}, {}".format(moment.strftime("%a"), moment.strftime("%d %b").lstrip("0"), fmt_time(moment.strftime("%H:%M")))
+    return "{} {}, {}".format(moment.strftime("%a"), fmt_day(moment), fmt_time(moment.strftime("%H:%M")))
 
 
 def painting_for(day):
@@ -105,6 +120,15 @@ def fetch_painting(painting, iiif, dest):
     return True
 
 
+def link_chip(url, name, key):
+    return '<a class="src" href="{}" target="_blank" rel="noopener"><span class="dot" data-src="{}"></span>{}' \
+           '<span class="arrow">&#8599;</span></a>'.format(esc(url), source_key(key), esc(name))
+
+
+def supporting(item):
+    return [link for link in tasks.links(item) if safe_url(link["url"])]
+
+
 def source_chip(item):
     url = safe_url(item.get("source_url"))
     name = item.get("source_name") or "Source"
@@ -112,11 +136,8 @@ def source_chip(item):
     note = note_text(item)
     note_chip = '<span class="src" title="{}"><span class="dot"></span>{}</span>'.format(
         esc(item["meeting_note"].get("file")), esc(note)) if note else ""
-    if not url:
-        return note_chip or '<span class="src">{}{}</span>'.format(dot, esc(name))
-    return '<a class="src" href="{}" target="_blank" rel="noopener">{}{}<span class="arrow">&#8599;</span></a>{}'.format(
-        esc(url), dot, esc(name), note_chip
-    )
+    chips = link_chip(url, name, name) + note_chip if url else note_chip or '<span class="src">{}{}</span>'.format(dot, esc(name))
+    return chips + "".join(link_chip(link["url"], link.get("name") or "Link", link_key(link)) for link in supporting(item))
 
 
 def sentence(text):
@@ -130,31 +151,22 @@ def compose(*parts):
     return " ".join(p for p in (sentence(part) for part in parts) if p)
 
 
-def cta(item, default_label, fallback_prompt, fixed_label=False, primary=False):
+def cta(item, default_label, fallback_prompt, fixed_label=False):
     prompt = (item.get("cta_prompt") or "").strip() or fallback_prompt
     label = default_label if fixed_label else ((item.get("cta_label") or "").strip() or default_label)
     if not prompt or not label:
         return ""
     url = safe_url(item.get("source_url") or item.get("url"))
-    if url:
-        prompt = "{} Source: {}".format(sentence(prompt), url)
-    elif note_text(item):
-        prompt = "{} Source: my notes of {}".format(sentence(prompt), note_text(item))
+    note = note_text(item)
+    sources = [url] if url else ["my notes of " + note] if note else []
+    sources += [link["url"] for link in supporting(item)]
+    if sources:
+        prompt = "{} Source: {}".format(sentence(prompt), " ".join(sources))
     href = CLAUDE_NEW_CHAT + urllib.parse.quote(prompt, safe="")
     return (
-        '<a class="{cls}" href="{href}" target="_blank" rel="noopener">{label}</a>'
+        '<a class="cta soft" href="{href}" target="_blank" rel="noopener">{label}</a>'
         '<button class="copy" type="button" data-prompt="{prompt}">Copy prompt</button>'
-    ).format(cls="cta" if primary else "cta soft", href=esc(href), label=esc(label), prompt=esc(prompt))
-
-
-def priority_prompt(item):
-    return compose(
-        "Help me move this stream of work forward: " + str(item.get("title") or ""),
-        "Where it stands: " + str(item.get("status") or ""),
-        "Next step: " + str(item.get("next_step") or ""),
-        "Check its newest state in my Slack, email, GitHub and Notion. Then give me a short plan for today, "
-        "and draft the messages I need to send.",
-    )
+    ).format(href=esc(href), label=esc(label), prompt=esc(prompt))
 
 
 def todo_prompt(item):
@@ -212,43 +224,44 @@ def block(title, inner, extra_class=""):
     ).format(cls=extra_class, title=esc(title), inner=inner)
 
 
-def render_push(brief):
-    items = brief.get("push_forward")
-    if isinstance(items, dict):
-        items = [items]
-    items = usable(items)
-    if not items:
-        return ""
-    rows = "".join(
-        '<li class="push">{pill}<h3>{title}</h3><p>{body}</p><div class="meta">{src}{cta}</div></li>'.format(
-            pill=pill(dict(item, emphasis=True)), title=esc(item.get("title")), body=esc(item.get("body")),
-            src=source_chip(item), cta=cta(item, item.get("cta_label"), "", primary=True))
-        for item in items
-    )
-    return block("Push your work forward", '<ol class="pushes">{}</ol>'.format(rows), "push-block")
+def more(count, noun, inner):
+    return '<details class="more"><summary>{} more{}</summary>{}</details>'.format(count, noun, inner) if count > 0 else ""
 
 
 FIRST_COUNT = 3
+PROJECT_COUNT = 8
+UPDATE_COUNT = 5
 
 
-def todo_rows(items):
+def waiting_since(item, day):
+    try:
+        asked = dt.date.fromisoformat(str(item.get("asked_on")))
+    except ValueError:
+        return ""
+    if asked >= day:
+        return ""
+    return "Waiting since {}{}".format(fmt_day(asked), "" if asked.year == day.year else asked.strftime(" %Y"))
+
+
+def todo_rows(items, day):
     rows = []
     for item in items:
-        why = '<p class="why">{}</p>'.format(esc(item["why_now"])) if item.get("why_now") else ""
+        reasons = [str(item.get("why_now") or ""), waiting_since(item, day)]
+        why = "".join('<span>{}</span>'.format(esc(reason)) for reason in reasons if reason)
         rows.append(
             '<li class="todo" data-key="{key}">'
             '<label class="check"><input type="checkbox" aria-label="Mark done"><span class="box"></span></label>'
-            '<div class="item-body">{pill}<h3>{title}</h3>{why}<p>{body}</p><div class="meta">{src}{cta}</div></div>'
-            "</li>".format(key=item_key(item), pill=pill(item), title=esc(item["title"]), why=why,
-                           body=esc(item.get("body")), src=source_chip(item),
-                           cta=cta(item, "Start with Claude", todo_prompt(item)))
+            '<div class="item-body">{pill}<h3>{title}</h3>{why}<p>{body}</p>{deploy}<div class="meta">{src}{cta}</div></div>'
+            "</li>".format(key=item_key(item), pill=pill(item), title=esc(item["title"]),
+                           why='<p class="why">{}</p>'.format(why) if why else "", body=esc(item.get("body")), deploy=deploy_line(item),
+                           src=source_chip(item), cta=cta(item, "Start with Claude", todo_prompt(item)))
         )
     return '<ol class="todos">{}</ol>'.format("".join(rows))
 
 
-def render_next_meeting(brief, now):
-    day = brief.get("day") or {}
-    if not day.get("calendar_connected"):
+def render_next_meeting(brief, now, day):
+    calendar = brief.get("day") or {}
+    if not calendar.get("calendar_connected"):
         return '<div class="next-meeting"><h4>Next meeting</h4><p>Calendar is not connected.</p></div>'
     rows = []
     found = False
@@ -260,47 +273,39 @@ def render_next_meeting(brief, now):
         note = '<p>{}</p>'.format(esc(event["note"])) if event.get("note") else ""
         rows.append(
             '<div class="next-event" data-end="{e}"{hidden}><span class="when">{fs} &#8211; {fe}</span>'
-            '<strong>{title}</strong>{note}</div>'.format(
+            '<strong>{title}</strong>{note}{plan}</div>'.format(
                 e=esc(event["end"]), hidden="" if shown else " hidden", fs=fmt_time(event["start"]),
-                fe=fmt_time(event["end"]), title=esc(event.get("title")), note=note))
+                fe=fmt_time(event["end"]), title=event_title(event), note=note, plan=plan_button(event, day)))
     return '<div class="next-meeting"><h4>Next meeting</h4>{}<p class="no-next"{}>No more meetings today.</p></div>'.format(
         "".join(rows), " hidden" if found else "")
 
 
-def render_first(brief, now):
+def render_coverage(brief, scan):
+    lines = []
+    if scan:
+        lines.append('<p class="window">Covers {} to {}</p>'.format(esc(fmt_moment(scan["since"])), esc(fmt_moment(scan["until"]))))
+    if scan.get("previous_end") and scan["previous_end"] < scan["since"]:
+        lines.append('<p class="gap">{} to {} is not in this brief. Your last brief ended before the scan window.</p>'.format(
+            esc(fmt_moment(scan["previous_end"])), esc(fmt_moment(scan["since"]))))
+    lines += ['<p class="gap"><strong>Not checked:</strong> {}</p>'.format(esc(gap)) for gap in brief.get("gaps") or []]
+    return '<div class="coverage">{}</div>'.format("".join(lines)) if lines else ""
+
+
+def render_today(brief, now, day, scan):
     items = usable(brief.get("todos"))
+    rest = items[FIRST_COUNT:]
     if items:
-        inner = todo_rows(items[:FIRST_COUNT]) + '<p class="all-done" hidden>All done. The rest of the day is yours.</p>'
+        inner = todo_rows(items[:FIRST_COUNT], day) + more(len(rest), "", todo_rows(rest, day)) + \
+            '<p class="all-done" hidden>All done. The rest of the day is yours.</p>'
     elif brief.get("gaps"):
-        inner = ('<p class="empty">No action found, but some sources could not be read. '
-                 'The end of this page names them.</p>')
+        inner = '<p class="empty">No action found, but some sources could not be read. They are named above.</p>'
     else:
         inner = '<p class="empty">Nothing needs you today. Enjoy the quiet.</p>'
     return (
-        '<section class="block first-block"><div><h2>Do these first</h2>{next}</div>'
-        '<div class="block-body">{inner}</div></section>'
-    ).format(next=render_next_meeting(brief, now), inner=inner)
-
-
-def render_more_todos(brief):
-    items = usable(brief.get("todos"))[FIRST_COUNT:]
-    return block("More to-dos", todo_rows(items)) if items else ""
-
-
-def render_priorities(brief):
-    items = [p for p in brief.get("priorities") or [] if isinstance(p, dict) and p.get("title")]
-    if not items:
-        return ""
-    rows = []
-    for item in items:
-        src = source_chip(item) if safe_url(item.get("source_url")) else ""
-        rows.append(
-            '<li class="priority"><div class="item-body"><h3>{title}</h3><p>{status}</p>'
-            '<p class="next"><span>Next</span>{next}</p><div class="meta">{src}{cta}</div></div></li>'.format(
-                title=esc(item["title"]), status=esc(item.get("status")), next=esc(item.get("next_step")),
-                src=src, cta=cta(item, "Plan the next step", priority_prompt(item)))
-        )
-    return block("Top priorities", '<ol class="priorities">{}</ol>'.format("".join(rows)), "priority-block")
+        '<section class="block today-block">{coverage}<div><h2>Today</h2>{next}</div>'
+        '<div class="block-body">{inner}</div>{calendar}</section>'
+    ).format(coverage=render_coverage(brief, scan), next=render_next_meeting(brief, now, day), inner=inner,
+             calendar=render_calendar(brief, day))
 
 
 STAGES = {"ready": "Ready", "blocked": "Blocked", "waiting": "Waiting", "in_progress": "In progress", "draft": "Draft"}
@@ -342,37 +347,76 @@ def deploy_line(item):
         state, DEPLOY_STATES[state], esc(detail), link)
 
 
+def work_row(item):
+    stage = work_stage(item)
+    notes = "".join('<p class="{}"><span>{}</span>{}</p>'.format(cls, name, esc(item[key])) for key, cls, name in (
+        ("changed", "changed", "Changed"), ("blocker", "blocker", "Blocked by")) if item.get(key))
+    return (
+        '<li class="wip"><span class="stage" data-stage="{stage}" title="{stage_name}">{state}</span>'
+        '<div class="item-body"><h3>{title}</h3>{notes}{deploy}<p class="next"><span>Next</span>{next}</p>'
+        '<div class="meta">{src}{cta}</div></div></li>').format(
+            stage=esc(stage), stage_name=esc(STAGES[stage]), state=esc(item.get("state") or STAGES[stage]),
+            title=esc(item["title"]), notes=notes, deploy=deploy_line(item), next=esc(item.get("next_step")),
+            src=source_chip(item), cta=cta(item, "Continue with Claude", wip_prompt(item)))
+
+
+def work_stage(item):
+    return item.get("stage") if item.get("stage") in STAGES else "in_progress"
+
+
+def needs_a_look(item):
+    stopped_deploy = "deploy" in item and deploy_state(item["deploy"]) in ("failed", "paused")
+    return bool(item.get("changed") or item.get("blocker") or work_stage(item) == "blocked" or stopped_deploy)
+
+
+def work_rows(items):
+    return '<ul class="wips">{}</ul>'.format("".join(map(work_row, items)))
+
+
+def render_project(items):
+    first = [item for item in items if needs_a_look(item)]
+    rest = [item for item in items if not needs_a_look(item)]
+    if len(items) == 1:
+        state = items[0].get("state") or STAGES[work_stage(items[0])]
+    else:
+        stages = [work_stage(item) for item in items]
+        state = ", ".join("{} {}".format(stages.count(stage), name.lower()) for stage, name in STAGES.items() if stage in stages)
+    return (
+        '<details class="project"{opened}><summary><h3>{name}</h3><span class="project-state">{state}</span></summary>'
+        '{rows}</details>').format(
+            opened=" open" if first else "", name=esc(items[0].get("label") or "Work"), state=esc(state),
+            rows=work_rows(first) + more(len(rest), "", work_rows(rest)) if first else work_rows(rest))
+
+
 def render_in_progress(brief):
-    items = usable(brief.get("in_progress"))
-    if not items:
+    projects = {}
+    for item in usable(brief.get("in_progress")):
+        projects.setdefault(" ".join(str(item.get("label") or "Work").casefold().split()), []).append(item)
+    if not projects:
         return ""
-    rows = []
-    for item in items:
-        stage = item.get("stage") if item.get("stage") in STAGES else "in_progress"
-        state = item.get("state") or STAGES[stage]
-        rows.append(
-            '<li class="wip"><span class="stage" data-stage="{stage}" title="{stage_name}">{state}</span>'
-            '<div class="item-body"><span class="pill">{label}</span><h3>{title}</h3>'
-            '{deploy}<p class="next"><span>Next</span>{next}</p><div class="meta">{src}{cta}</div></div></li>'.format(
-                deploy=deploy_line(item), stage=esc(stage), stage_name=esc(STAGES[stage]), state=esc(state), label=esc(item.get("label")),
-                title=esc(item["title"]), next=esc(item.get("next_step")), src=source_chip(item),
-                cta=cta(item, "Continue with Claude", wip_prompt(item)))
-        )
-    return block("Continue your work", '<ul class="wips">{}</ul>'.format("".join(rows)), "wip-block")
+    groups = [render_project(items) for items in projects.values()]
+    rest = groups[PROJECT_COUNT:]
+    noun = " project" if len(rest) == 1 else " projects"
+    return block("My work", "".join(groups[:PROJECT_COUNT]) + more(len(rest), noun, "".join(rest)), "work-block")
+
+
+def update_rows(items):
+    return '<ul class="updates">{}</ul>'.format("".join(
+        '<li class="update"><div class="item-body">{pill}<h3>{title}</h3><p>{body}</p>{matters}'
+        '<div class="meta">{src}{cta}</div></div></li>'.format(
+            pill=pill(item), title=esc(item["title"]), body=esc(item.get("body")),
+            matters='<p class="matters"><span>Why it matters</span>{}</p>'.format(esc(item["why_it_matters"]))
+                    if item.get("why_it_matters") else "",
+            src=source_chip(item), cta=cta(item, "More info", update_prompt(item), fixed_label=True))
+        for item in items))
 
 
 def render_updates(brief):
     items = usable(brief.get("updates"))
     if not items:
         return ""
-    rows = [
-        '<li class="update"><div class="item-body">{pill}<h3>{title}</h3><p>{body}</p>'
-        '<div class="meta">{src}{cta}</div></div></li>'.format(
-            pill=pill(item), title=esc(item["title"]), body=esc(item.get("body")), src=source_chip(item),
-            cta=cta(item, "More info", update_prompt(item), fixed_label=True))
-        for item in items
-    ]
-    return block("New updates", '<ul class="updates">{}</ul>'.format("".join(rows)))
+    rest = items[UPDATE_COUNT:]
+    return block("What changed", update_rows(items[:UPDATE_COUNT]) + more(len(rest), "", update_rows(rest)))
 
 
 def day_events(brief):
@@ -385,47 +429,48 @@ def can_plan(event):
     return bool(event.get("can_plan", event.get("cta_prompt")))
 
 
+def event_title(event):
+    url = safe_url(event.get("url"))
+    title = esc(event.get("title"))
+    return '<a href="{}" target="_blank" rel="noopener">{}</a>'.format(esc(url), title) if url else title
+
+
+def plan_button(event, day):
+    if not can_plan(event):
+        return ""
+    return '<div class="meta">{}</div>'.format(cta(event, "Plan meeting", meeting_prompt(event, day), fixed_label=True))
+
+
 def render_events(events, day):
     if not events:
         return '<p class="empty">Nothing on the calendar.</p>'
     rows = []
     for event in events:
-        title = esc(event.get("title"))
-        url = safe_url(event.get("url"))
-        if url:
-            title = '<a href="{}" target="_blank" rel="noopener">{}</a>'.format(esc(url), title)
         note = esc(event.get("note"))
-        plan = ""
-        if can_plan(event):
-            plan = '<div class="meta">{}</div>'.format(
-                cta(event, "Plan meeting", meeting_prompt(event, day), fixed_label=True))
         rows.append(
             '<li class="event" data-start="{s}" data-end="{e}"><span class="when">{fs} &#8211; {fe}</span>'
             '<span class="what">{title}</span>{note}{plan}</li>'.format(
                 s=esc(event["start"]), e=esc(event["end"]), fs=fmt_time(event["start"]), fe=fmt_time(event["end"]),
-                title=title, note='<span class="note">{}</span>'.format(note) if note else "", plan=plan)
+                title=event_title(event), note='<span class="note">{}</span>'.format(note) if note else "",
+                plan=plan_button(event, day))
         )
     return '<ul class="events">{}</ul>'.format("".join(rows))
 
 
-def render_day(brief, date):
-    day = brief.get("day") or {}
-    if not day.get("calendar_connected"):
-        return block("Your day", '<p class="empty">Calendar is not connected, so the day is not shown. '
-                                 'Connect the Google Calendar connector to fill this in.</p>')
-    events = day_events(brief)
-    morning = [e for e in events if e["start"] < "12:00"]
-    afternoon = [e for e in events if e["start"] >= "12:00"]
-    inner = ('<div class="halves"><div><h4>Morning</h4>{}</div><div><h4>Afternoon</h4>{}</div></div>').format(
-        render_events(morning, date), render_events(afternoon, date))
-    return block("Your day", inner, "day-block")
-
-
-def render_ahead(brief):
-    text = (brief.get("looking_ahead") or "").strip()
-    if not text:
-        return ""
-    return block("Looking ahead", '<p class="ahead">{}</p>'.format(esc(text)))
+def render_calendar(brief, day):
+    events = day_events(brief) if (brief.get("day") or {}).get("calendar_connected") else []
+    ahead = (brief.get("looking_ahead") or "").strip()
+    inner = ""
+    if events:
+        inner = (
+            '<details class="more"><summary>Full calendar, {count} event{s}</summary><div class="halves">'
+            '<div><h4>Morning</h4>{morning}</div><div><h4>Afternoon</h4>{afternoon}</div></div></details>').format(
+                count=len(events), s="" if len(events) == 1 else "s",
+                morning=render_events([e for e in events if e["start"] < "12:00"], day),
+                afternoon=render_events([e for e in events if e["start"] >= "12:00"], day))
+    if ahead:
+        inner += '<p class="ahead">{}</p>'.format(esc(ahead))
+    return '<div class="calendar">{}</div>'.format(inner) if inner else ""
 
 
 def render_archive(out_dir, day):
@@ -438,7 +483,7 @@ def render_archive(out_dir, day):
     return '<p class="archive">Earlier briefs: {}</p>'.format(links)
 
 
-def render_footer(brief, painting, run, scan, out_dir, day):
+def render_footer(brief, painting, run, joined, repeats, out_dir, day):
     sources = [s for s in brief.get("sources") or [] if safe_url(s.get("url"))]
     chips = "".join(
         '<a class="src" href="{}" target="_blank" rel="noopener"><span class="dot" data-src="{}"></span>{}</a>'.format(
@@ -446,11 +491,13 @@ def render_footer(brief, painting, run, scan, out_dir, day):
     count = brief.get("items_read") or 0
     lines = ['<p class="read">Read about {} items{}</p><div class="chips">{}</div>'.format(
         int(count), " from" if chips else "", chips)]
-    if scan.get("previous_end") and scan["previous_end"] < scan["since"]:
-        lines.append('<p class="gap">{} to {} is not in this brief. Your last brief ended before the scan window.</p>'.format(
-            esc(fmt_moment(scan["previous_end"])), esc(fmt_moment(scan["since"]))))
-    for gap in brief.get("gaps") or []:
-        lines.append('<p class="gap">{}</p>'.format(esc(gap)))
+    for kept, section, item in joined:
+        blocker = " Blocked by: {}".format(item["blocker"]) if item.get("blocker") else ""
+        lines.append('<p class="repeat">Joined with {}: {} (from {}).{}</p>'.format(
+            esc(kept["title"]), esc(item["title"]), section, esc(blocker)))
+    for key, places in repeats:
+        lines.append('<p class="repeat">Possible repeat of {}: {}</p>'.format(
+            esc(key), esc("; ".join("{} in {}".format(title, section) for section, title in places))))
     if painting:
         lines.append('<p class="credit">Painting: {title}, {artist}, {date}. {medium}. Art Institute of Chicago, '
                      'public domain.</p>'.format(title=esc(painting["title"]), artist=esc(painting["artist"]),
@@ -473,6 +520,12 @@ def main():
     args = parser.parse_args()
 
     brief = json.loads(Path(args.brief).read_text(encoding="utf-8"))
+    sections = {name: usable(brief.get(name)) for name in tasks.SECTIONS}
+    for key, places in tasks.repeats(sections):
+        print("possible repeat of {}: {}".format(key, places), file=sys.stderr)
+    sections, joined = tasks.one_place(sections)
+    brief.update(sections)
+    repeats = tasks.repeats(brief)
     run = json.loads(Path(args.run).read_text(encoding="utf-8")) if args.run else None
     scan = json.loads(Path(args.scan).read_text(encoding="utf-8")) if args.scan else {}
     out_dir = Path(args.out_dir)
@@ -491,20 +544,14 @@ def main():
         "weekday": esc(weekday),
         "date_line": esc(day.strftime("%A, %d %B %Y")),
         "time_line": esc(now.strftime("%I:%M %p").lstrip("0")),
-        "window_line": esc("Covers {} to {}".format(fmt_moment(scan["since"]), fmt_moment(scan["until"]))) if scan else "",
         "hero_img": hero_img,
         "hero_class": "" if has_painting else "no-painting",
         "greeting": esc(brief.get("greeting")),
         "credit": esc("{}, {}, {}".format(painting["title"], painting["artist"], painting["date"])) if has_painting else "",
-        "first": render_first(brief, now.strftime("%H:%M")),
-        "more_todos": render_more_todos(brief),
-        "push": render_push(brief),
-        "priorities": render_priorities(brief),
-        "in_progress": render_in_progress(brief),
-        "updates": render_updates(brief),
-        "day": render_day(brief, day),
-        "ahead": render_ahead(brief),
-        "footer": render_footer(brief, painting if has_painting else None, run, scan, out_dir, day),
+        "today": render_today(brief, now.strftime("%H:%M"), day, scan),
+        "work": render_in_progress(brief),
+        "changed": render_updates(brief),
+        "footer": render_footer(brief, painting if has_painting else None, run, joined, repeats, out_dir, day),
         "css": (TEMPLATE_DIR / "brief.css").read_text(encoding="utf-8"),
         "js": (TEMPLATE_DIR / "brief.js").read_text(encoding="utf-8"),
     }

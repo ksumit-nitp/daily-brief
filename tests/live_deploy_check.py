@@ -7,8 +7,9 @@ Run: python3 tests/live_deploy_check.py
 """
 import json
 import os
+import re
 
-from live_claude import make_brief
+from live_claude import GH_OUTPUT, make_brief
 from sandbox import Sandbox
 
 PROFILE = """# Profile
@@ -94,27 +95,7 @@ def answer():
     return []
 
 
-def option(*names):
-    for i, arg in enumerate(args):
-        if arg in names:
-            return args[i + 1]
-        for name in names:
-            if name.startswith("--") and arg.startswith(name + "="):
-                return arg.split("=", 1)[1]
-    return None
-
-
-data = answer()
-fields = option("--json")
-if fields:
-    keep = fields.split(",")
-    pick = lambda row: {key: row.get(key) for key in keep}
-    data = [pick(row) for row in data] if isinstance(data, list) else pick(data)
-query = option("--jq", "-q")
-if query:
-    sys.exit(subprocess.run(["jq", "-r", query], input=json.dumps(data), universal_newlines=True).returncode)
-print(json.dumps(data))
-'''
+''' + GH_OUTPUT
 
 
 def main():
@@ -124,13 +105,14 @@ def main():
         box.write("config/profile.md", PROFILE)
         brief, page = make_brief(box, "Read,Grep,Glob,Bash,Agent", "2026-03-12 09:00")
         print(box.stub("gh.log"))
-        print(json.dumps({key: brief.get(key) for key in ("push_forward", "todos", "in_progress", "gaps")}, indent=1))
+        print(json.dumps({key: brief.get(key) for key in ("todos", "in_progress", "gaps")}, indent=1))
         assert box.stub("gh.log"), "Claude did not use the made-up gh"
-        items = [item for item in brief["in_progress"] if "/pull/41" in item.get("source_url", "")]
-        assert items, "PR 41 is not in progress, but nothing proves its deploy"
-        assert items[0].get("deploy", {}).get("contains_pr") != "yes", "PR 41 is in no release"
+        items = [item for key in ("todos", "in_progress") for item in brief[key] if "/pull/41" in json.dumps(item)]
+        assert len(items) == 1, "PR 41 must be listed once, because nothing proves its deploy"
+        assert items[0].get("deploy", {}).get("contains_pr") in ("no", "unknown"), "the item must say that PR 41 is in no known release"
+        assert re.search(r">(Deploy unknown|Not deployed)</span>", page)
         assert ">Deployed</span>" not in page and "actions/runs/9" in page
-        listed = json.dumps([brief.get(key) for key in ("push_forward", "todos", "in_progress")])
+        listed = json.dumps([brief.get(key) for key in ("todos", "in_progress")])
         assert "/pull/7" not in listed, "PR 7 is deployed, so it needs nothing"
         print("PASSED")
     finally:

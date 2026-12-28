@@ -15,6 +15,29 @@ done
 HOME="$LIVE_HOME" exec "$LIVE_CLAUDE" "${args[@]}" --strict-mcp-config --setting-sources project --max-budget-usd 3
 """
 
+# The end of a made-up gh: it prints what answer() returns, with the --json and --jq options.
+GH_OUTPUT = r'''def option(*names):
+    for i, arg in enumerate(args):
+        if arg in names:
+            return args[i + 1]
+        for name in names:
+            if name.startswith("--") and arg.startswith(name + "="):
+                return arg.split("=", 1)[1]
+    return None
+
+
+data = answer()
+fields = option("--json")
+if fields:
+    keep = fields.split(",")
+    pick = lambda row: {key: row.get(key) for key in keep}
+    data = [pick(row) for row in data] if isinstance(data, list) else pick(data)
+query = option("--jq", "-q")
+if query:
+    sys.exit(subprocess.run(["jq", "-r", query], input=json.dumps(data), universal_newlines=True).returncode)
+print(json.dumps(data))
+'''
+
 
 def make_brief(box, tools, since):
     box.command("claude", SHIM)

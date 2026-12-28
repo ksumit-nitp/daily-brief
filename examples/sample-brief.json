@@ -1,48 +1,17 @@
 {
   "greeting": "Two meetings and a long open afternoon. The calendar is being kind to you today.",
-  "push_forward": [
-    {
-      "label": "Checkout",
-      "title": "Draft the rollback section of the checkout migration plan",
-      "body": "Asha asked on Friday for a rollback plan before Thursday's go or no-go. The doc has the rollout steps but the rollback section is still empty, and two threads already list the failure cases to cover.",
-      "source_url": "https://docs.example.com/checkout-migration",
-      "source_name": "Google Drive",
-      "cta_label": "Draft the rollback plan",
-      "cta_prompt": "Draft the rollback section of the checkout migration plan for Asha's go or no-go review, covering the failure cases raised by Ravi and Meera."
-    },
-    {
-      "label": "Payments",
-      "title": "Summarise the retry storm threads for Ravi's incident review",
-      "body": "Ravi runs the incident review on Wednesday. Three threads and one dashboard note describe the retry storm, but nobody has put the timeline in one place.",
-      "source_url": "https://chat.example.com/archives/payments-incident",
-      "source_name": "Slack",
-      "cta_label": "Write the timeline",
-      "cta_prompt": "Write one timeline of the payments retry storm from the three incident threads, for Ravi's review on Wednesday, with the open questions at the end."
-    }
-  ],
-  "priorities": [
-    {
-      "title": "Checkout migration: go or no-go on Thursday",
-      "status": "Rollout steps are written and tested in staging; the rollback plan is missing.",
-      "next_step": "Write the rollback section and share it with Asha by Wednesday.",
-      "source_url": "https://docs.example.com/checkout-migration",
-      "source_name": "Google Drive"
-    },
-    {
-      "title": "Search service: move ranking to the new index",
-      "status": "Canary at 10% in all zones with no regressions; 3 of 5 shards moved.",
-      "next_step": "Promote the canary, then move shard 4.",
-      "source_url": "https://notes.example.com/search-index",
-      "source_name": "Notion"
-    },
-    {
-      "title": "Payments reliability",
-      "status": "Retry storm fixed; the Redis saturation fix has no owner yet.",
-      "next_step": "Agree an owner for the export-job rate limit at Thursday's review."
-    }
-  ],
   "todos": [
     {
+      "task_id": "search-canary-promote",
+      "refs": [
+        "example/search-indexer#86"
+      ],
+      "evidence": [
+        {
+          "name": "PR 86",
+          "url": "https://github.com/example/search-indexer/pull/86"
+        }
+      ],
       "label": "Search service",
       "emphasis": true,
       "title": "Promote the search canary past 10%",
@@ -52,14 +21,8 @@
       "source_name": "Slack"
     },
     {
-      "label": "Payments",
-      "title": "Review Ravi's retry change in payments-worker",
-      "why_now": "Blocks Ravi's release tomorrow",
-      "body": "Ravi asked for your review yesterday evening. Checks are green and it blocks his release tomorrow.",
-      "source_url": "https://github.com/example/payments-worker/pull/42",
-      "source_name": "GitHub"
-    },
-    {
+      "task_id": "billing-access-review-answer",
+      "asked_on": "2026-03-05",
       "label": "Audit",
       "title": "Answer Meera's access review for the billing database",
       "why_now": "Due end of day today",
@@ -70,6 +33,66 @@
       "cta_prompt": "Draft my answers to Meera's access review for the billing database grants, and mark any reason I cannot confirm."
     },
     {
+      "task_id": "payments-retry-review",
+      "refs": [
+        "example/payments-worker#42"
+      ],
+      "evidence": [
+        {
+          "name": "Slack thread",
+          "url": "https://chat.example.com/archives/C4/p4"
+        }
+      ],
+      "label": "Payments",
+      "title": "Review Ravi's retry change in payments-worker",
+      "why_now": "Blocks Ravi's release tomorrow",
+      "body": "Ravi asked for your review yesterday evening. Checks are green and it blocks his release tomorrow.",
+      "source_url": "https://github.com/example/payments-worker/pull/42",
+      "source_name": "GitHub"
+    },
+    {
+      "task_id": "checkout-rollback-plan",
+      "asked_on": "2026-03-13",
+      "evidence": [
+        {
+          "name": "Slack thread",
+          "url": "https://chat.example.com/archives/C5/p5"
+        },
+        {
+          "name": "Migration hub",
+          "url": "https://notes.example.com/checkout"
+        }
+      ],
+      "label": "Checkout",
+      "title": "Draft the rollback section of the checkout migration plan",
+      "why_now": "Go or no-go is on Thursday",
+      "body": "Asha asked for a rollback plan before the go or no-go. The rollout steps are there, but the rollback section is empty.",
+      "source_url": "https://docs.example.com/checkout-migration",
+      "source_name": "Google Drive",
+      "cta_label": "Draft the rollback plan",
+      "cta_prompt": "Draft the rollback section of the checkout migration plan for Asha's go or no-go review, covering the failure cases raised by Ravi and Meera."
+    },
+    {
+      "task_id": "payments-incident-timeline",
+      "asked_on": "2026-03-12",
+      "label": "Payments",
+      "title": "Write the retry storm timeline for Ravi's incident review",
+      "why_now": "The review is on Wednesday",
+      "body": "You promised it in the payments sync. Three threads describe the storm, but nobody has put the timeline in one place.",
+      "source_url": "https://chat.example.com/archives/payments-incident",
+      "source_name": "Slack",
+      "meeting_note": {
+        "meeting": "Payments sync",
+        "date": "2026-03-12",
+        "time": "00:21:05",
+        "file": "2026-03-12-payments-sync.txt"
+      },
+      "cta_label": "Write the timeline",
+      "cta_prompt": "Write one timeline of the payments retry storm from the three incident threads, for Ravi's review on Wednesday, with the open questions at the end."
+    },
+    {
+      "task_id": "checkout-dry-run-day",
+      "asked_on": "2026-03-13",
       "label": "Checkout",
       "title": "Tell Asha which day suits the migration dry run",
       "why_now": "She books the room on Wednesday",
@@ -80,6 +103,11 @@
   ],
   "in_progress": [
     {
+      "task_id": "search-shard-3-move",
+      "refs": [
+        "example/search-indexer#88"
+      ],
+      "changed": "Asha approved it on Friday",
       "label": "Search service",
       "title": "Move shard 3 to the new index, search-indexer",
       "stage": "ready",
@@ -89,6 +117,11 @@
       "source_name": "GitHub"
     },
     {
+      "task_id": "checkout-flag-tests",
+      "refs": [
+        "example/web-app#310"
+      ],
+      "blocker": "Snapshot tests that broke after the rebase",
       "label": "Checkout",
       "title": "Feature flag for the new checkout flow, web-app",
       "stage": "blocked",
@@ -98,6 +131,10 @@
       "source_name": "GitHub"
     },
     {
+      "task_id": "payments-retry-alert",
+      "refs": [
+        "example/payments-worker#45"
+      ],
       "label": "Payments",
       "title": "Alert on retry rate, payments-worker",
       "stage": "waiting",
@@ -107,6 +144,7 @@
       "source_name": "GitHub"
     },
     {
+      "task_id": "search-shard-runbook",
       "label": "Search service",
       "title": "Write the shard migration runbook",
       "stage": "in_progress",
@@ -116,6 +154,10 @@
       "source_name": "Notion"
     },
     {
+      "task_id": "kafka-client-upgrade",
+      "refs": [
+        "example/consumer-lib#12"
+      ],
       "label": "Platform",
       "title": "Kafka client upgrade, consumer-lib",
       "stage": "draft",
@@ -127,18 +169,22 @@
   ],
   "updates": [
     {
+      "task_id": "kafka-upgrade-window",
       "label": "Platform",
       "title": "Platform moved the Kafka upgrade to next Tuesday",
-      "body": "The window moved because of the sale traffic. Your consumers need no change, but expect a short lag spike.",
+      "body": "The window moved because of the sale traffic.",
       "source_url": "https://chat.example.com/archives/C2/p2",
-      "source_name": "Slack"
+      "source_name": "Slack",
+      "why_it_matters": "Your consumers need no change, but expect a short lag spike next Tuesday."
     },
     {
+      "task_id": "redis-latency-cause",
       "label": "Reliability",
       "title": "Cause found for last week's latency dips",
-      "body": "A nightly export job saturates the shared Redis. A rate limit is proposed, but nobody owns the fix yet.",
+      "body": "A nightly export job saturates the shared Redis. A rate limit is proposed.",
       "source_url": "https://notes.example.com/rca-latency",
-      "source_name": "Notion"
+      "source_name": "Notion",
+      "why_it_matters": "Your search service uses the same Redis, and nobody owns the fix yet."
     }
   ],
   "day": {

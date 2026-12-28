@@ -65,7 +65,7 @@ class EvidenceTest(unittest.TestCase):
     def test_schema_needs_a_link_or_a_note(self):
         with open(os.path.join(REPO, "schema", "brief.schema.json"), encoding="utf-8") as source:
             schema = json.load(source)
-        for part in (schema["definitions"]["item"], schema["properties"]["push_forward"]["items"], schema["properties"]["in_progress"]["items"]):
+        for part in (schema["definitions"]["item"], schema["properties"]["in_progress"]["items"]):
             self.assertEqual(part["anyOf"], [{"required": ["source_url"]}, {"required": ["meeting_note"]}])
             self.assertNotIn("source_url", part["required"])
 

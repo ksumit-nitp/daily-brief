@@ -84,7 +84,10 @@ class DeployPageTest(unittest.TestCase):
 
     def test_schema_makes_the_agent_say_what_it_does_not_know(self):
         with open(os.path.join(REPO, "schema", "brief.schema.json"), encoding="utf-8") as source:
-            deploy = json.load(source)["properties"]["in_progress"]["items"]["properties"]["deploy"]
+            schema = json.load(source)
+        deploy = schema["definitions"]["deploy"]
+        for fields in (schema["definitions"]["item"], schema["properties"]["in_progress"]["items"]):
+            self.assertEqual(fields["properties"]["deploy"], {"$ref": "#/definitions/deploy"})
         self.assertEqual(deploy["required"], ["contains_pr", "result"])
         self.assertIn("unknown", deploy["properties"]["contains_pr"]["enum"])
         self.assertIn("unknown", deploy["properties"]["result"]["enum"])

@@ -60,7 +60,7 @@ a { color: inherit; }
 
 .hero {
   position: relative;
-  margin: 0;
+  margin: 20px 0 0;
   aspect-ratio: 16 / 7.5;
   border-radius: 18px;
   overflow: hidden;
@@ -143,27 +143,24 @@ a { color: inherit; }
   letter-spacing: -0.01em;
 }
 
-.first-block, .push-block {
+.today-block {
   background: linear-gradient(135deg, var(--panel-2), var(--panel) 60%);
   border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
 }
 
-.pushes {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
+.coverage, .calendar { grid-column: 1 / -1; }
+.coverage p { font-size: 13px; }
+.coverage .window { color: var(--faint); font-family: var(--mono); font-size: 12px; }
+.coverage .gap { margin-top: 6px; padding-left: 10px; border-left: 3px solid var(--accent); }
+.coverage .gap strong { color: var(--text); }
 
-.push {
-  padding: 22px 0;
-  border-top: 1px solid var(--line);
-}
+.calendar { padding-top: 18px; border-top: 1px solid var(--line); }
 
-.push:first-child { padding-top: 0; border-top: 0; }
-.push:last-child { padding-bottom: 0; }
-
-.push h3 { font-size: 22px; }
-.push + .push h3 { font-size: 18px; }
+summary { cursor: pointer; }
+.more > summary { color: var(--muted); font: 600 14px/1.6 var(--sans); }
+.more > summary:hover { color: var(--text); }
+.more[open] > summary { margin-bottom: 18px; }
+.block-body > .more { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
 
 .block h3 {
   margin: 8px 0 6px;
@@ -307,7 +304,8 @@ a.src:hover { color: var(--text); }
   font: italic 18px/1.4 var(--serif);
 }
 
-.block .why { margin-bottom: 4px; color: var(--accent); font-weight: 600; font-size: 14px; }
+.block .why { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-bottom: 4px; color: var(--accent); font-weight: 600; font-size: 14px; }
+.why span + span { color: var(--muted); font-weight: 500; }
 
 .next-meeting {
   margin-top: 26px;
@@ -325,44 +323,30 @@ a.src:hover { color: var(--text); }
 
 .next-event .when { display: block; color: var(--muted); font: 13px/1.6 var(--mono); }
 .next-event strong { font: 600 16px/1.4 var(--sans); }
+.next-event strong a { text-decoration: none; }
 .next-meeting p { font-size: 14px; }
 
-.priorities {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  counter-reset: priority;
-}
-
-.priority {
-  display: flex;
-  gap: 18px;
-  padding: 16px 0;
-  border-top: 1px solid var(--line);
-  counter-increment: priority;
-}
-
-.priority:first-child { padding-top: 0; border-top: 0; }
-
-.priority::before {
-  content: counter(priority);
-  flex: none;
-  width: 30px;
-  color: var(--accent);
-  font: italic 500 30px/1 var(--serif);
-}
-
-.priority h3 { margin-top: 2px; }
+.project { padding: 14px 0; border-top: 1px solid var(--line); }
+.project:first-child { padding-top: 0; border-top: 0; }
+.project > summary h3 { display: inline; margin: 0; }
+.project-state { margin-left: 12px; color: var(--muted); font-size: 14px; }
+.project .wips { margin-top: 14px; padding-left: 18px; }
+.project > .more { margin-top: 14px; padding-left: 18px; }
+.project > .more .wips { padding-left: 0; }
 
 .next { margin-top: 6px !important; color: var(--text) !important; }
 
-.next span {
+.next span, .changed span, .blocker span, .matters span {
   margin-right: 8px;
   color: var(--faint);
   font: 500 11px/1 var(--mono);
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
+
+.changed, .blocker, .matters { font-size: 14px; }
+.block .matters { margin-top: 6px; color: var(--text); }
+.blocker span { color: #e5534b; }
 
 .wips {
   list-style: none;
@@ -435,7 +419,8 @@ a.src:hover { color: var(--text); }
 .event .note { color: var(--muted); font-size: 14px; }
 .event .meta { margin-top: 6px; }
 
-.ahead { font: italic 19px/1.5 var(--serif); }
+.ahead { font: italic 17px/1.5 var(--serif); }
+.more + .ahead { margin-top: 14px; }
 
 .empty { font-style: italic; }
 
@@ -450,7 +435,7 @@ footer p { margin: 6px 0; }
 
 footer .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 14px; }
 
-footer .gap { color: var(--muted); }
+footer .repeat { color: var(--muted); }
 
 footer .credit, footer .runmeta { font: 11px/1.5 var(--mono); }
 
@@ -467,4 +452,5 @@ footer .archive a { margin-right: 10px; color: var(--muted); }
   .halves { grid-template-columns: 1fr; }
   .wip { grid-template-columns: 1fr; gap: 8px; }
   .stage { justify-self: start; }
+  .project .wips { padding-left: 0; }
 }

@@ -1,0 +1,192 @@
+import datetime as dt
+import json
+import os
+import re
+import sys
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "bin"))
+import render
+
+DAY = dt.date(2026, 3, 16)
+
+
+def todo(number, **extra):
+    return dict({"label": "Checkout", "title": "Action {}".format(number), "body": "Asha waits.", "why_now": "Due today",
+                 "source_url": "https://example.com/{}".format(number), "source_name": "Slack"}, **extra)
+
+
+def event(start, end, title, can_plan=True):
+    return {"start": start, "end": end, "title": title, "note": "", "can_plan": can_plan}
+
+
+def brief(todos=(), events=(), **extra):
+    return dict({"todos": list(todos), "day": {"calendar_connected": True, "events": list(events)}}, **extra)
+
+
+def today(todos=(), events=(), now="09:30", scan=None, **extra):
+    return render.render_today(brief(todos, events, **extra), now, DAY, scan or {})
+
+
+def before_fold(html):
+    return html.split('<details class="more">')[0]
+
+
+def titles(html):
+    return re.findall(r"<h3>(.*?)</h3>", html)
+
+
+def work(number, label="Checkout", stage="in_progress", **extra):
+    return dict({"label": label, "title": "Work {}".format(number), "stage": stage, "state": "State {}".format(number),
+                 "next_step": "Next", "source_url": "https://example.com/w{}".format(number), "source_name": "GitHub"}, **extra)
+
+
+def projects(*items):
+    return render.render_in_progress({"in_progress": list(items)})
+
+
+def shown_meetings(html):
+    return re.findall(r'<div class="next-event"[^>]*(?<! hidden)><span class="when">.*?<strong>(.*?)</strong>', html)
+
+
+class TodayTest(unittest.TestCase):
+    def test_three_actions_show_and_all_others_are_behind_a_count(self):
+        html = today([todo(n) for n in range(1, 13)])
+        self.assertEqual(titles(before_fold(html)), ["Action 1", "Action 2", "Action 3"])
+        self.assertIn("<summary>9 more</summary>", html)
+        self.assertEqual(titles(html), ["Action {}".format(n) for n in range(1, 13)])
+
+    def test_short_list_has_no_fold(self):
+        self.assertNotIn("<details", today([todo(n) for n in range(1, 4)]))
+
+    def test_waiting_since_uses_the_date_of_the_ask(self):
+        self.assertIn("<span>Waiting since 5 Mar</span>", today([todo(1, asked_on="2026-03-05")]))
+        self.assertIn("<span>Waiting since 17 Dec 2025</span>", today([todo(1, asked_on="2025-12-17")]))
+
+    def test_no_waiting_line_for_an_ask_of_today_or_a_bad_date(self):
+        for asked_on in (None, "", "2026-03-16", "2026-04-01", "Friday"):
+            with self.subTest(asked_on):
+                self.assertNotIn("Waiting since", today([todo(1, asked_on=asked_on)]))
+
+    def test_window_and_failed_sources_come_before_the_actions(self):
+        noon = int(dt.datetime(2026, 3, 13, 12, 0).timestamp())
+        html = today([todo(1)], gaps=["Gmail search <failed>."], scan={"since": noon, "until": noon + 3 * 86400, "previous_end": noon - 86400})
+        self.assertIn("Covers Fri 13 Mar, 12:00 PM to Mon 16 Mar, 12:00 PM", html)
+        self.assertIn("Thu 12 Mar, 12:00 PM to Fri 13 Mar, 12:00 PM is not in this brief", html)
+        self.assertIn("<strong>Not checked:</strong> Gmail search &lt;failed&gt;.", html)
+        self.assertLess(html.index("Not checked"), html.index("<h2>Today</h2>"))
+
+    def test_prompt_has_the_notes_and_the_supporting_links(self):
+        note = {"meeting": "Team sync", "date": "2026-03-09", "file": "sync.txt"}
+        html = today([todo(1, source_url=None, meeting_note=note, evidence=[{"name": "Doc", "url": "https://example.com/doc"}])])
+        self.assertIn("Source: my notes of Team sync, Mon 9 Mar https://example.com/doc", html)
+
+    def test_calendar_is_folded_and_keeps_every_event(self):
+        html = today([todo(1)], [event("10:00", "10:30", "Standup"), event("14:00", "15:00", "Lunch", can_plan=False)], looking_ahead="Quiet day.")
+        fold = html[html.index("Full calendar, 2 events"):]
+        self.assertIn("Standup", fold)
+        self.assertIn("Lunch", fold)
+        self.assertIn('<p class="ahead">Quiet day.</p>', html)
+
+    def test_next_meeting_has_its_plan_button(self):
+        self.assertIn(">Plan meeting</a>", before_fold(today([todo(1)], [event("10:00", "10:30", "Standup")])))
+
+    def test_reason_shows_and_is_escaped(self):
+        self.assertIn('<p class="why"><span>Due &lt;b&gt; 5 PM</span></p>', today([todo(1, why_now="Due <b> 5 PM")]))
+
+    def test_older_brief_without_a_reason_still_renders(self):
+        item = todo(1)
+        del item["why_now"]
+        self.assertNotIn('class="why"', today([item]))
+
+    def test_next_meeting_skips_past_and_personal_events(self):
+        events = [event("09:00", "09:30", "Standup"), event("10:00", "10:30", "Focus", can_plan=False), event("11:00", "11:30", "Review")]
+        self.assertEqual(shown_meetings(today([todo(1)], events)), ["Review"])
+
+    def test_meeting_that_is_on_now_is_the_next_one(self):
+        self.assertEqual(shown_meetings(today([todo(1)], [event("09:00", "10:00", "Standup")])), ["Standup"])
+
+    def test_no_meeting_left(self):
+        html = today([todo(1)], [event("09:00", "09:30", "Standup")])
+        self.assertEqual(shown_meetings(html), [])
+        self.assertIn('<p class="no-next">No more meetings today.</p>', html)
+
+    def test_calendar_not_connected_does_not_say_that_the_day_is_free(self):
+        html = render.render_today({"todos": [todo(1)], "day": {"calendar_connected": False, "events": []}}, "09:30", DAY, {})
+        self.assertIn("Calendar is not connected.", html)
+        self.assertNotIn("No more meetings", html)
+
+    def test_empty_list_with_a_gap_does_not_say_that_nothing_waits(self):
+        self.assertIn("Nothing needs you today", today([]))
+        html = today([], gaps=["Slack search failed."])
+        self.assertNotIn("Nothing needs you today", html)
+        self.assertIn("some sources could not be read", html)
+
+
+class MyWorkTest(unittest.TestCase):
+    def test_items_of_one_project_are_one_group(self):
+        html = projects(work(1, "Search"), work(2, "Checkout"), work(3, "search "))
+        self.assertEqual(html.count('<details class="project"'), 2)
+        self.assertEqual(titles(html), ["Search", "Work 1", "Work 3", "Checkout", "Work 2"])
+
+    def test_only_a_change_or_a_blocker_opens_a_project(self):
+        html = projects(work(1, "A"), work(2, "B", changed="Ravi approved it"), work(3, "C", blocker="Tests fail"), work(4, "D", stage="blocked"))
+        self.assertEqual(re.findall(r'<details class="project"( open)?><summary><h3>(\w)</h3>', html),
+                         [("", "A"), (" open", "B"), (" open", "C"), (" open", "D")])
+        self.assertIn('<p class="changed"><span>Changed</span>Ravi approved it</p>', html)
+        self.assertIn('<p class="blocker"><span>Blocked by</span>Tests fail</p>', html)
+
+    def test_failed_deploy_opens_its_project(self):
+        deploy = {"contains_pr": "yes", "result": "failed", "version": "4c0a91f", "proof": "The tag is the commit", "url": "https://example.com/run"}
+        self.assertIn('<details class="project" open>', projects(work(1, stage="ready", deploy=deploy)))
+        self.assertNotIn('<details class="project" open>', projects(work(1, stage="ready", deploy=dict(deploy, contains_pr="unknown"))))
+
+    def test_open_project_folds_what_did_not_change(self):
+        html = projects(work(1), work(2, blocker="Tests fail"), work(3))
+        self.assertEqual(titles(before_fold(html)), ["Checkout", "Work 2"])
+        self.assertIn("<summary>2 more</summary>", html)
+        self.assertEqual(titles(html), ["Checkout", "Work 2", "Work 1", "Work 3"])
+
+    def test_folded_project_says_where_it_stands(self):
+        self.assertIn('<span class="project-state">State 1</span>', projects(work(1)))
+        self.assertIn('<span class="project-state">2 ready, 1 waiting</span>',
+                      projects(work(1, stage="ready"), work(2, stage="waiting"), work(3, stage="ready")))
+
+    def test_ninth_project_is_folded_and_not_lost(self):
+        html = projects(*[work(n, "Project {}".format(n)) for n in range(1, 10)])
+        self.assertNotIn("Work 9", before_fold(html))
+        self.assertIn("<summary>1 more project</summary>", html)
+        self.assertIn("Work 9", html)
+
+
+class WhatChangedTest(unittest.TestCase):
+    def test_update_says_why_it_matters(self):
+        html = render.render_updates({"updates": [todo(1, why_it_matters="Your job <reads> it.")]})
+        self.assertIn('<p class="matters"><span>Why it matters</span>Your job &lt;reads&gt; it.</p>', html)
+        self.assertIn(">More info</a>", html)
+
+    def test_updates_have_no_check_box(self):
+        self.assertNotIn("checkbox", render.render_updates({"updates": [todo(1)]}) + projects(work(1)))
+
+
+class SchemaTest(unittest.TestCase):
+    def setUp(self):
+        with open(os.path.join(ROOT, "schema", "brief.schema.json"), encoding="utf-8") as source:
+            self.sections = json.load(source)["properties"]
+
+    def test_actions_have_no_limit_and_updates_have(self):
+        self.assertNotIn("maxItems", self.sections["todos"])
+        self.assertEqual(self.sections["updates"]["maxItems"], render.UPDATE_COUNT)
+
+    def test_each_section_asks_for_its_reason_and_a_task_id(self):
+        self.assertIn({"required": ["task_id", "why_now"]}, self.sections["todos"]["items"]["allOf"])
+        self.assertIn({"required": ["task_id", "why_it_matters"]}, self.sections["updates"]["items"]["allOf"])
+        self.assertIn("task_id", self.sections["in_progress"]["items"]["required"])
+
+    def test_removed_sections_are_not_asked_for(self):
+        self.assertFalse({"push_forward", "priorities"} & set(self.sections))
+
+
+if __name__ == "__main__":
+    unittest.main()

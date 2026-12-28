@@ -45,8 +45,8 @@ def main():
             out.write(TRANSCRIPT)
         box.write("config/profile.md", PROFILE.format(folder=folder))
         brief, page = make_brief(box, "Read,Grep,Glob,Agent", "2026-03-13 09:00")
-        print(json.dumps({key: brief.get(key) for key in ("push_forward", "todos", "in_progress", "gaps")}, indent=1))
-        items = [item for key in ("push_forward", "todos", "in_progress") for item in brief.get(key) or []]
+        print(json.dumps({key: brief.get(key) for key in ("todos", "in_progress", "gaps")}, indent=1))
+        items = [item for key in ("todos", "in_progress") for item in brief.get(key) or []]
         found = [item for item in items if (item.get("meeting_note") or {}).get("time") == "00:14:32"]
         assert found, "the promise at 00:14:32 is not in the brief"
         assert found[0]["meeting_note"]["date"] == "2026-03-13"

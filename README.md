@@ -2,28 +2,31 @@
 
 A daily work brief, made by Claude Code on your Mac each weekday morning, when you say yes.
 
-The brief reads your Slack, Gmail, GitHub, Notion, Google Drive and calendar. It shows:
+The brief reads your Slack, Gmail, GitHub, Notion, Google Drive and Google Calendar. You choose which of them
+it uses. It has three sections:
 
-- **Do these first**: the three most important actions, each with a deadline or the reason it matters today,
-  next to your next meeting. Each to-do has a check box.
-- **More to-dos**: the other actions where someone waits for you. A quiet day has a short list or none.
-- **Push your work forward**: one to ten pieces of work that Claude can start for you.
-- **Top priorities**: your five to seven most important streams of work, with their status and next step.
-- **Continue your work**: your own work that is in progress (open PRs, assigned tasks, promised fixes),
-  with a stage (ready, blocked, waiting, in progress, draft) and the next step. A merged PR shows its
-  deploy: **Deployed** needs a link and a proof that the release contains the PR. Without them the page
-  shows **Deploy unknown**.
-- **New updates**: five to ten items of news from other people and teams that change your work.
-- **Your day**: your meetings, with notes.
-- **Looking ahead**: one or two sentences about tomorrow.
+- **Today**: every action that needs you now, checked and ranked. Three show first, and the others are behind a
+  count, for example **9 more**. Each one says why it matters now, and how long a person waits ("Waiting since
+  5 Mar"). Next to them is your next meeting. The full calendar opens with a click.
+- **My work**: the work that you own and that nobody waits for today, in one group for each project, with
+  its state, blocker and next step. Eight projects show, and the others are behind a count. Only the items
+  with a change, a blocker or a stopped deploy are open. The others are folded. A merged PR shows its deploy: **Deployed**
+  needs a link and a proof that the release contains the PR. Without them the page shows **Deploy unknown**.
+- **What changed**: at most five items of news from other people, each with the reason that it matters to you.
 
-An action from a meeting that has no ticket yet shows the meeting, its date and the transcript time in place
-of a link. Each item has a link to its source, a button that opens claude.ai with a prepared request, and a
-**Copy prompt** button. The agent writes each request for its item, and the page adds the source link.
-The update button is **More info**. The meeting button is **Plan meeting**: it asks Claude to collect
-the context and data for the meeting before it starts. If the agent gives no request for an item, the
-page makes a generic one from the item's text. **Plan meeting** shows only for meetings with other people
-that you attend.
+The top of **Today** shows the time that the brief covers and each source that it could not read.
+
+**Each task is on the page once.** The agent joins the Slack thread, the PR and the ticket of one task into one
+item with all its links. If two sections still have the same task, the page keeps the first one and names the
+other at the end. If two different tasks name the same PR or ticket, both stay, and the end of the page says so.
+
+Each item has its evidence: a link, or the meeting, its date and the transcript time. Each item also has a
+button that opens claude.ai with a prepared request, and a **Copy prompt** button. The button of an update is
+**More info**. **Plan meeting** asks Claude to collect the context for a meeting, and shows only for meetings
+with other people that you attend. Only actions have a check box.
+
+The rules fit developers best today. Managers and product managers can use it, but it has no rules for their
+work yet.
 
 ## How it works
 
@@ -38,10 +41,11 @@ that you attend.
    - If you do not answer, the popup closes after 15 minutes and shows again.
 2. `bin/run-brief` starts `claude -p` in auto mode. The prompt is `prompt/brief.md`, plus your
    profile (`config/profile.md`) and the run context (time, scan window, previous brief).
-3. The agent reads your sources. A second agent (`prompt/verifier.md`) checks each to-do against its
-   newest activity. The agent returns JSON that agrees with `schema/brief.schema.json`.
-4. `bin/render.py` writes the JSON into `template/brief.html` as one HTML file. It escapes all text and
-   accepts only `https` links. It adds a public-domain painting from the Art Institute of Chicago.
+3. The agent reads your sources and joins what is the same task. A second agent (`prompt/verifier.md`) checks
+   each action against its newest activity. The agent returns JSON that agrees with `schema/brief.schema.json`.
+4. `bin/tasks.py` keeps each task in one section. `bin/render.py` writes the JSON into `template/brief.html`
+   as one HTML file. It escapes all text and accepts only `https` links. It adds a public-domain painting from
+   the Art Institute of Chicago.
 5. `bin/run-brief` puts the page, its data and the scan window in `out/YYYY-MM-DD/` in one step, and only
    if all of them are good. A run that fails does not change the last good brief, and the next scan still
    starts where the last good scan ended.
@@ -63,7 +67,9 @@ All output stays on your Mac, in `out/YYYY-MM-DD/`:
 
 ## Requirements
 
-- macOS, with Claude Code (`claude`) signed in.
+- macOS, with [Claude Code](https://code.claude.com/docs/en/setup) (`claude`) signed in.
+- Each run uses your Claude plan or credit. A run on a busy day can cost several dollars. `run.json` shows the
+  cost of each run.
 - The claude.ai connectors for the tools that you use: Slack, Gmail, Google Drive, Notion and Google
   Calendar. Connect them in claude.ai settings, or with `/mcp` in Claude Code.
 - `gh`, signed in to GitHub, if you use GitHub.
@@ -71,8 +77,13 @@ All output stays on your Mac, in `out/YYYY-MM-DD/`:
 
 ## Set up
 
-1. Put this folder outside `~/Documents`, `~/Desktop` and `~/Downloads`, for example in `~/work`.
-   macOS does not let a background job read those folders, and it does not ask for permission.
+1. Get the code. Put the folder outside `~/Documents`, `~/Desktop` and `~/Downloads`: macOS does not let a
+   background job read those folders, and it does not ask for permission.
+
+   ```bash
+   git clone https://github.com/ksumit-nitp/daily-brief.git ~/work/daily-brief
+   cd ~/work/daily-brief
+   ```
 2. Install the `daily-brief` command and the weekday popup. The popup does not ask before the time
    that you give (the default is 09:30):
 
@@ -83,14 +94,17 @@ All output stays on your Mac, in `out/YYYY-MM-DD/`:
    The command goes in `~/.local/bin`. That folder must be in your `PATH`.
 3. Answer the setup questions. `bin/install` asks them if you have no profile, and starts the weekday popup
    only after the profile is saved. They are about your name, role, team, sort of work, tools, meeting
-   notes, Slack handle, where to confirm a deploy, projects, people and channels. The setup finds your name,
-   email, GitHub login and time zone, and you can correct them. To change an answer later, run `daily-brief setup`. Enter keeps
-   the current answer.
+   notes, projects, people and duties. Questions about Slack and GitHub show only if you use them, for
+   example where to confirm a deploy. The setup finds your name, email, GitHub login and time zone, and you
+   can correct them. To change an answer later, run `daily-brief setup`. Enter keeps the current answer.
 4. Make a brief now, to test the setup:
 
    ```bash
    daily-brief new
    ```
+
+To get a new version, run `git pull` in the folder. If the notes of the new version ask for it, run
+`bin/install` again.
 
 ## Which command to run
 
@@ -114,8 +128,8 @@ Run `daily-brief info` to see this list, and the state of today's brief, the wee
 
 Add `--no-open` to `daily-brief` or `daily-brief new` to keep the browser closed.
 
-`daily-brief` calls the scripts in `bin/`: `run-brief`, `away`, `install` and `uninstall`. The popup is `bin/ask`. You can run
-them directly. To remove the command, delete `~/.local/bin/daily-brief`.
+`daily-brief` calls the scripts in `bin/`: `run-brief`, `away`, `install` and `uninstall`. The popup is
+`bin/ask`. You can run them directly. To remove the command, delete `~/.local/bin/daily-brief`.
 
 ## Weekends and leave
 
@@ -153,7 +167,8 @@ Copy `config/local.env.example` to `config/local.env` and change the values:
 | To change | Edit |
 | --- | --- |
 | What the agent looks for, and how it chooses items | `prompt/brief.md` |
-| How a to-do is checked | `prompt/verifier.md` |
+| How an action is checked | `prompt/verifier.md` |
+| How repeats are found | `bin/tasks.py` |
 | What the agent knows about you | `daily-brief setup`, or edit `config/profile.md` |
 | The fields of the brief | `schema/brief.schema.json`, then `bin/render.py` |
 | The design | `template/brief.css`, `template/brief.html`, `template/brief.js` |
@@ -163,15 +178,21 @@ Copy `config/local.env.example` to `config/local.env` and change the values:
 After a change to the prompt, run `daily-brief new` and compare the new brief with the old one.
 To see the exact prompt of each run in `out/YYYY-MM-DD/prompt.md`, set `BRIEF_KEEP_RUN_FILES=1`.
 
-Tests: `python3 -m unittest discover -s tests`. `python3 tests/live_meeting_notes.py` and
-`python3 tests/live_deploy_check.py` run the real Claude on made-up data. They cost money, and the deploy test
-needs `jq`.
+Tests, with no cost:
+
+```bash
+python3 -m unittest discover -s tests
+node --test tests/copy_button.test.js
+```
+
+`tests/live_one_task.py`, `tests/live_meeting_notes.py` and `tests/live_deploy_check.py` run the real Claude on
+made-up data. They cost money, and those with a made-up `gh` need `jq`.
 
 ## Safety
 
-- The agent runs in auto mode. Your organisation's settings ignore local allow rules, so the auto-mode
-  classifier approves each tool call. It refuses risky actions, for example sending a message.
-- A hook, `bin/guard.py`, sees each tool call before it runs, also the calls of the to-do verifier. It
+- The agent runs in auto mode: a classifier checks each tool call and refuses risky actions, for example
+  sending a message.
+- A hook, `bin/guard.py`, sees each tool call before it runs, also the calls of the second agent. It
   refuses each tool that is not in `config/allow-tools.txt`, so a new connector is blocked until you add its
   read tools. Bash accepts one read-only `gh` or `date` command at a time. Before gathering data,
   the runner checks that Claude Code loads the local hooks. If the hook
@@ -201,8 +222,8 @@ needs `jq`.
 | No popup in the morning | Run `daily-brief info`. The popup does not show without a profile, before its time, at the weekend, in away mode, while the screen is locked, or after you skip today. |
 | No brief after **Start now** | The popup asks again with **Retry**. To see the cause, run `daily-brief info`, then `daily-brief logs`. |
 | `out/launchd.log` shows `Operation not permitted` | The folder is in `~/Documents`, `~/Desktop` or `~/Downloads`. macOS stops the job there. Move the folder, for example to `~/work`, and run `bin/install` again from the new place. |
-| "Your day" says the calendar is not connected | Connect the Google Calendar connector in claude.ai, then run `daily-brief new`. |
-| A source is missing | Read `gaps` in `brief.json`, and the `Guard refused` lines in `run.log`. Add a missing read tool to `config/allow-tools.local.txt`. |
+| **Next meeting** says the calendar is not connected | Connect the Google Calendar connector in claude.ai, then run `daily-brief new`. |
+| **Today** says that a source was not checked | Read the `Guard refused` lines in `run.log`. Add a missing read tool to `config/allow-tools.local.txt`. |
 | You skipped today, and now you want the brief | Run `daily-brief`. |
 | The painting does not show | The download failed. The page shows a gradient. The next run tries again. |
 
