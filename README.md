@@ -17,7 +17,8 @@ Each item has a link to its source, a button that opens claude.ai with a prepare
 **Copy prompt** button. The agent writes each request for its item, and the page adds the source link.
 The update button is **More info**. The meeting button is **Plan meeting**: it asks Claude to collect
 the context and data for the meeting before it starts. If the agent gives no request for an item, the
-page makes a generic one from the item's text.
+page makes a generic one from the item's text. **Plan meeting** shows only for meetings with other people
+that you attend.
 
 ## How it works
 

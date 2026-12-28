@@ -31,27 +31,41 @@
   });
   syncAllDone();
 
-  function copyText(text) {
-    if (navigator.clipboard && window.isSecureContext) {
-      return navigator.clipboard.writeText(text);
-    }
+  function copyWithSelection(text) {
     var area = document.createElement("textarea");
     area.value = text;
     area.style.position = "fixed";
     area.style.opacity = "0";
     document.body.appendChild(area);
     area.select();
-    document.execCommand("copy");
+    var copied = false;
+    try {
+      copied = document.execCommand("copy");
+    } catch (error) {
+      copied = false;
+    }
     document.body.removeChild(area);
-    return Promise.resolve();
+    return copied;
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text).then(
+        function () { return true; },
+        function () { return copyWithSelection(text); }
+      );
+    }
+    return Promise.resolve(copyWithSelection(text));
   }
 
   document.querySelectorAll(".copy").forEach(function (button) {
+    var label = button.textContent;
+    var reset;
     button.addEventListener("click", function () {
-      copyText(button.getAttribute("data-prompt")).then(function () {
-        var label = button.textContent;
-        button.textContent = "Copied";
-        setTimeout(function () { button.textContent = label; }, 1500);
+      copyText(button.getAttribute("data-prompt")).then(function (copied) {
+        button.textContent = copied ? "Copied" : "Copy failed";
+        clearTimeout(reset);
+        reset = setTimeout(function () { button.textContent = label; }, 1500);
       });
     });
   });

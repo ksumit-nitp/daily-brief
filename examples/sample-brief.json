@@ -137,18 +137,21 @@
         "start": "10:30",
         "end": "11:00",
         "title": "Team daily sync",
+        "can_plan": true,
         "note": "Bring the canary status."
       },
       {
         "start": "11:30",
         "end": "12:00",
         "title": "Checkout migration review",
+        "can_plan": true,
         "note": ""
       },
       {
         "start": "14:30",
         "end": "15:00",
         "title": "Lunch",
+        "can_plan": false,
         "note": ""
       }
     ]
