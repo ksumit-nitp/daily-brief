@@ -143,7 +143,7 @@ a { color: inherit; }
   letter-spacing: -0.01em;
 }
 
-.push-block {
+.first-block, .push-block {
   background: linear-gradient(135deg, var(--panel-2), var(--panel) 60%);
   border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
 }
@@ -306,6 +306,26 @@ a.src:hover { color: var(--text); }
   color: var(--accent) !important;
   font: italic 18px/1.4 var(--serif);
 }
+
+.block .why { margin-bottom: 4px; color: var(--accent); font-weight: 600; font-size: 14px; }
+
+.next-meeting {
+  margin-top: 26px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.next-meeting h4 {
+  margin: 0 0 8px;
+  color: var(--faint);
+  font: 500 11px/1.6 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.next-event .when { display: block; color: var(--muted); font: 13px/1.6 var(--mono); }
+.next-event strong { font: 600 16px/1.4 var(--sans); }
+.next-meeting p { font-size: 14px; }
 
 .priorities {
   list-style: none;

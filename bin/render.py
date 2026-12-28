@@ -200,23 +200,63 @@ def render_push(brief):
     return block("Push your work forward", '<ol class="pushes">{}</ol>'.format(rows), "push-block")
 
 
-def render_todos(brief):
-    items = usable(brief.get("todos"))
-    if not items:
-        return block("Top to-dos", '<p class="empty">Nothing needs you today. Enjoy the quiet.</p>')
+FIRST_COUNT = 3
+
+
+def todo_rows(items):
     rows = []
     for item in items:
+        why = '<p class="why">{}</p>'.format(esc(item["why_now"])) if item.get("why_now") else ""
         rows.append(
             '<li class="todo" data-key="{key}">'
             '<label class="check"><input type="checkbox" aria-label="Mark done"><span class="box"></span></label>'
-            '<div class="item-body">{pill}<h3>{title}</h3><p>{body}</p><div class="meta">{src}{cta}</div></div>'
-            "</li>".format(key=item_key(item), pill=pill(item), title=esc(item["title"]),
+            '<div class="item-body">{pill}<h3>{title}</h3>{why}<p>{body}</p><div class="meta">{src}{cta}</div></div>'
+            "</li>".format(key=item_key(item), pill=pill(item), title=esc(item["title"]), why=why,
                            body=esc(item.get("body")), src=source_chip(item),
                            cta=cta(item, "Start with Claude", todo_prompt(item)))
         )
-    inner = '<ol class="todos">{}</ol><p class="all-done" hidden>All done. The rest of the day is yours.</p>'.format(
-        "".join(rows))
-    return block("Top to-dos", inner, "todo-block")
+    return '<ol class="todos">{}</ol>'.format("".join(rows))
+
+
+def render_next_meeting(brief, now):
+    day = brief.get("day") or {}
+    if not day.get("calendar_connected"):
+        return '<div class="next-meeting"><h4>Next meeting</h4><p>Calendar is not connected.</p></div>'
+    rows = []
+    found = False
+    for event in day_events(brief):
+        if not can_plan(event):
+            continue
+        shown = not found and event["end"] > now
+        found = found or shown
+        note = '<p>{}</p>'.format(esc(event["note"])) if event.get("note") else ""
+        rows.append(
+            '<div class="next-event" data-end="{e}"{hidden}><span class="when">{fs} &#8211; {fe}</span>'
+            '<strong>{title}</strong>{note}</div>'.format(
+                e=esc(event["end"]), hidden="" if shown else " hidden", fs=fmt_time(event["start"]),
+                fe=fmt_time(event["end"]), title=esc(event.get("title")), note=note))
+    return '<div class="next-meeting"><h4>Next meeting</h4>{}<p class="no-next"{}>No more meetings today.</p></div>'.format(
+        "".join(rows), " hidden" if found else "")
+
+
+def render_first(brief, now):
+    items = usable(brief.get("todos"))
+    if items:
+        inner = todo_rows(items[:FIRST_COUNT]) + '<p class="all-done" hidden>All done. The rest of the day is yours.</p>'
+    elif brief.get("gaps"):
+        inner = ('<p class="empty">No action found, but some sources could not be read. '
+                 'The end of this page names them.</p>')
+    else:
+        inner = '<p class="empty">Nothing needs you today. Enjoy the quiet.</p>'
+    return (
+        '<section class="block first-block"><div><h2>Do these first</h2>{next}</div>'
+        '<div class="block-body">{inner}</div></section>'
+    ).format(next=render_next_meeting(brief, now), inner=inner)
+
+
+def render_more_todos(brief):
+    items = usable(brief.get("todos"))[FIRST_COUNT:]
+    return block("More to-dos", todo_rows(items)) if items else ""
 
 
 def render_priorities(brief):
@@ -271,6 +311,11 @@ def render_updates(brief):
     return block("New updates", '<ul class="updates">{}</ul>'.format("".join(rows)))
 
 
+def day_events(brief):
+    events = (brief.get("day") or {}).get("events") or []
+    return sorted([e for e in events if e.get("start") and e.get("end")], key=lambda e: e["start"])
+
+
 def can_plan(event):
     # Briefs from before can_plan existed mark a meeting only with its prompt.
     return bool(event.get("can_plan", event.get("cta_prompt")))
@@ -304,8 +349,7 @@ def render_day(brief, date):
     if not day.get("calendar_connected"):
         return block("Your day", '<p class="empty">Calendar is not connected, so the day is not shown. '
                                  'Connect the Google Calendar connector to fill this in.</p>')
-    events = sorted([e for e in day.get("events") or [] if e.get("start") and e.get("end")],
-                    key=lambda e: e["start"])
+    events = day_events(brief)
     morning = [e for e in events if e["start"] < "12:00"]
     afternoon = [e for e in events if e["start"] >= "12:00"]
     inner = ('<div class="halves"><div><h4>Morning</h4>{}</div><div><h4>Afternoon</h4>{}</div></div>').format(
@@ -383,9 +427,10 @@ def main():
         "hero_class": "" if has_painting else "no-painting",
         "greeting": esc(brief.get("greeting")),
         "credit": esc("{}, {}, {}".format(painting["title"], painting["artist"], painting["date"])) if has_painting else "",
+        "first": render_first(brief, now.strftime("%H:%M")),
+        "more_todos": render_more_todos(brief),
         "push": render_push(brief),
         "priorities": render_priorities(brief),
-        "todos": render_todos(brief),
         "in_progress": render_in_progress(brief),
         "updates": render_updates(brief),
         "day": render_day(brief, day),

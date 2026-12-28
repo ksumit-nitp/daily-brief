@@ -122,12 +122,17 @@ that item's `next_step` or body.
 
 ## Step 4: Verify each to-do with the `todo-verifier` agent
 
+First make the full candidate list. When the next step of a `ready` or `waiting` piece of in-progress work
+is one action that the user can do today and it matters to a top priority (merge and deploy an approved PR,
+ask a named person for an approval), add it as a candidate too.
+
 For every to-do candidate, call the Agent tool with `subagent_type: "todo-verifier"`. Send all calls in
 parallel, one per candidate. In each prompt give the title, the `source_url`, the Slack channel and
 thread timestamp if there is one, the person waiting, the scan window start, and why you think it is
 open. Keep a candidate
 only when the verdict is `KEEP`. The number of verifier calls must equal the number of to-do
-candidates.
+candidates. If you add or change a to-do later, verify it before you write it. A to-do without a `KEEP`
+verdict from this run never goes in the final JSON.
 
 ## Step 5: Choose and write
 
@@ -154,13 +159,15 @@ Add `source_url` and `source_name` when one page tracks the stream (a Notion hub
 are streams of work, not single tasks; the to-dos and in-progress items below are the pieces. Give each
 a `cta_label` and a `cta_prompt` (see Claude prompts).
 
-**todos** (aim for six to ten, ranked by impact): discrete actions where someone is waiting on the user
+**todos** (up to ten, ranked by impact): discrete actions where someone is waiting on the user
 or a deadline is near: replies owed, reviews requested, sign-offs and access reviews, answers promised,
-prep for a meeting they run, follow-ups they owe from a meeting, owned duties that need a step today. Search widely before you settle: a
-short list usually means the search stopped early. Every to-do still needs a verifier `KEEP`; never pad
-with weak items to reach a number. Each title names the action and the person ("Reply to Asha on the
-rollout plan"). The body (one or two short sentences) says what they are waiting for and why it matters
-now. Set `emphasis: true` on the one or two most urgent. Give each a `cta_label` and a `cta_prompt`
+prep for a meeting they run, follow-ups they owe from a meeting, owned duties that need a step today. The
+page opens with the first three, so put the three that matter most today first. Search widely, but on a
+quiet day two to-dos, or none, is a correct answer; never pad. Each title names the action and the person
+("Reply to Asha on the rollout plan"). `why_now` (90 characters at most) gives the deadline or the reason it
+matters today ("Blocks Ravi's release tomorrow"); if you cannot give one, it is not a to-do for today. The
+body (one or two short sentences) says what they are waiting for. Set `emphasis: true` on the one or two
+most urgent. Give each a `cta_label` and a `cta_prompt`
 (see Claude prompts).
 
 **in_progress** (up to twelve, most important first): work the user owns that is under way and needs
@@ -178,12 +185,8 @@ To-dos and in-progress work never repeat each other. If someone else is waiting 
 discrete action, it is a to-do. If it is the user's own ongoing work, it is in progress, even when
 someone else will benefit from it.
 
-When fewer than six to-dos pass verification, fill the gap from in-progress work: take the `ready` and
-`waiting` items whose next step is one action the user can do today (merge and deploy an approved PR,
-ask a named person for an approval, rebase to clear conflicts) and that matter most to the top
-priorities. Write each as a to-do that names the action and the person ("Ask Ravi for the code-owner
-approval on the checkout flag PR"), and remove it from `in_progress`. Never invent an action to reach
-six.
+When in-progress work becomes a to-do, name the action and the person in its title and remove it from
+`in_progress`.
 
 **updates** (five to ten, most relevant first): things the user would learn from and would otherwise
 miss: what another team shipped, decided, broke or found that bears on their work. Search widely: the

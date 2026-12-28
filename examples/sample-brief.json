@@ -46,6 +46,7 @@
       "label": "Search service",
       "emphasis": true,
       "title": "Promote the search canary past 10%",
+      "why_now": "Paused since 9:05 AM",
       "body": "The deploy bot paused at 10% at 9:05 AM and analysis passed in every zone. It is waiting on you to continue.",
       "source_url": "https://chat.example.com/archives/C1/p1",
       "source_name": "Slack"
@@ -53,6 +54,7 @@
     {
       "label": "Payments",
       "title": "Review Ravi's retry change in payments-worker",
+      "why_now": "Blocks Ravi's release tomorrow",
       "body": "Ravi asked for your review yesterday evening. Checks are green and it blocks his release tomorrow.",
       "source_url": "https://github.com/example/payments-worker/pull/42",
       "source_name": "GitHub"
@@ -60,11 +62,20 @@
     {
       "label": "Audit",
       "title": "Answer Meera's access review for the billing database",
+      "why_now": "Due end of day today",
       "body": "Three grants need a business reason from you. Her deadline is end of day today.",
       "source_url": "https://mail.example.com/thread/123",
       "source_name": "Gmail",
       "cta_label": "Draft the answers",
       "cta_prompt": "Draft my answers to Meera's access review for the billing database grants, and mark any reason I cannot confirm."
+    },
+    {
+      "label": "Checkout",
+      "title": "Tell Asha which day suits the migration dry run",
+      "why_now": "She books the room on Wednesday",
+      "body": "She offered Tuesday or Thursday next week and needs one answer from you.",
+      "source_url": "https://chat.example.com/archives/C3/p3",
+      "source_name": "Slack"
     }
   ],
   "in_progress": [

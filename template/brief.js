@@ -82,6 +82,13 @@
       event.classList.toggle("past", end <= hhmm);
       event.classList.toggle("now", start <= hhmm && hhmm < end);
     });
+    var next = null;
+    document.querySelectorAll(".next-event").forEach(function (event) {
+      if (!next && event.getAttribute("data-end") > hhmm) next = event;
+      event.hidden = event !== next;
+    });
+    var noNext = document.querySelector(".no-next");
+    if (noNext) noNext.hidden = Boolean(next);
   }
   markEvents();
   setInterval(markEvents, 60000);
