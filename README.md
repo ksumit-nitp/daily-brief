@@ -8,7 +8,9 @@ The brief reads your Slack, Gmail, GitHub, Notion, Google Drive and calendar. It
 - **Top priorities**: your five to seven most important streams of work, with their status and next step.
 - **Top to-dos**: six to ten actions where someone waits for you. Each to-do has a check box.
 - **Continue your work**: your own work that is in progress (open PRs, assigned tasks, promised fixes),
-  with a stage (ready, blocked, waiting, in progress, draft) and the next step.
+  with a stage (ready, blocked, waiting, in progress, draft) and the next step. A merged PR shows its
+  deploy: **Deployed** needs a link and a proof that the release contains the PR. Without them the page
+  shows **Deploy unknown**.
 - **New updates**: five to ten items of news from other people and teams that change your work.
 - **Your day**: your meetings, with notes.
 - **Looking ahead**: one or two sentences about tomorrow.
@@ -72,8 +74,9 @@ All output stays on your Mac, in `out/YYYY-MM-DD/`:
    The command goes in `~/.local/bin`. That folder must be in your `PATH`.
 3. Answer the setup questions. `bin/install` asks them if you have no profile, and starts the weekday popup
    only after the profile is saved. They are about your name, role, team, sort of work, tools, meeting
-   notes, Slack handle, projects, people and channels. The setup finds your name, email, GitHub login and
-   time zone, and you can correct them. To change an answer later, run `daily-brief setup`. Enter keeps the current answer.
+   notes, Slack handle, where to confirm a deploy, projects, people and channels. The setup finds your name,
+   email, GitHub login and time zone, and you can correct them. To change an answer later, run `daily-brief setup`. Enter keeps
+   the current answer.
 4. Make a brief now, to test the setup:
 
    ```bash
@@ -149,8 +152,9 @@ Copy `config/local.env.example` to `config/local.env` and change the values:
 After a change to the prompt, run `daily-brief new` and compare the new brief with the old one.
 `out/YYYY-MM-DD/prompt.md` shows the exact prompt of each run.
 
-Tests: `python3 -m unittest discover -s tests`. `python3 tests/live_meeting_notes.py` runs the real Claude on
-a made-up transcript. It costs money.
+Tests: `python3 -m unittest discover -s tests`. `python3 tests/live_meeting_notes.py` and
+`python3 tests/live_deploy_check.py` run the real Claude on made-up data. They cost money, and the deploy test
+needs `jq`.
 
 ## Safety
 

@@ -62,6 +62,26 @@
           "title": { "type": "string" },
           "stage": { "type": "string", "enum": ["ready", "blocked", "waiting", "in_progress", "draft"] },
           "state": { "type": "string", "maxLength": 40 },
+          "deploy": {
+            "type": "object",
+            "description": "Only for a merged PR of a service that is deployed: what the newest production release shows about this PR.",
+            "additionalProperties": false,
+            "required": ["contains_pr", "result"],
+            "properties": {
+              "contains_pr": {
+                "type": "string",
+                "enum": ["yes", "no", "unknown"],
+                "description": "Whether the deployed commit or artifact includes the PR. A later release of the same service is not a yes."
+              },
+              "result": { "type": "string", "enum": ["succeeded", "paused", "failed", "unknown"] },
+              "version": { "type": "string", "description": "The deployed commit, tag or image." },
+              "environment": { "type": "string", "description": "Use production for a verified production target, including its aliases." },
+              "full_rollout": { "type": "boolean", "description": "True only with evidence that the release reached all of production." },
+              "proof": { "type": "string", "maxLength": 120, "description": "How you know that this version does or does not include the PR." },
+              "url": { "type": "string", "pattern": "^https://", "description": "The deploy message, run or release that you read." },
+              "source_name": { "type": "string" }
+            }
+          },
           "next_step": { "type": "string" },
           "source_url": { "type": "string", "pattern": "^https://" },
           "meeting_note": { "$ref": "#/definitions/meeting_note" },

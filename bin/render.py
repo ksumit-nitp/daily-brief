@@ -8,6 +8,7 @@ import datetime as dt
 import hashlib
 import html
 import json
+import re
 import shutil
 import string
 import subprocess
@@ -260,6 +261,42 @@ def render_priorities(brief):
 STAGES = {"ready": "Ready", "blocked": "Blocked", "waiting": "Waiting", "in_progress": "In progress", "draft": "Draft"}
 
 
+DEPLOY_STATES = {"deployed": "Deployed", "not_deployed": "Not deployed", "paused": "Deploy paused",
+                 "failed": "Deploy failed", "unknown": "Deploy unknown"}
+
+
+def deploy_state(deploy):
+    """A deploy counts only with a version, a link and a proof that this version contains the PR."""
+    if not isinstance(deploy, dict) or not safe_url(deploy.get("url")):
+        return "unknown"
+    if not all(str(deploy.get(key) or "").strip() for key in ("version", "proof")):
+        return "unknown"
+    if deploy.get("contains_pr") == "no":
+        return "not_deployed"
+    if deploy.get("contains_pr") != "yes":
+        return "unknown"
+    result = deploy.get("result")
+    if result == "succeeded":
+        production = str(deploy.get("environment") or "").strip().lower()
+        return "deployed" if production == "production" and deploy.get("full_rollout") is True else "unknown"
+    return {"paused": "paused", "failed": "failed"}.get(result, "unknown")
+
+
+def deploy_line(item):
+    if "deploy" not in item:
+        return ""
+    state = deploy_state(item["deploy"])
+    deploy = item["deploy"] if isinstance(item["deploy"], dict) else {}
+    version = re.sub(r"^([0-9a-f]{7})[0-9a-f]{33}$", r"\1", str(deploy.get("version") or ""))
+    place = ", ".join(str(part) for part in (deploy.get("environment"), version) if part)
+    detail = ": ".join(part for part in (place, str(deploy.get("proof") or "")) if part)
+    url = safe_url(deploy.get("url"))
+    link = '<a class="src" href="{}" target="_blank" rel="noopener"><span class="dot" data-src="{}"></span>Deploy evidence' \
+           '<span class="arrow">&#8599;</span></a>'.format(esc(url), source_key(deploy.get("source_name"))) if url else ""
+    return '<p class="deploy"><span class="pill" data-deploy="{}">{}</span> {} {}</p>'.format(
+        state, DEPLOY_STATES[state], esc(detail), link)
+
+
 def render_in_progress(brief):
     items = usable(brief.get("in_progress"))
     if not items:
@@ -271,8 +308,8 @@ def render_in_progress(brief):
         rows.append(
             '<li class="wip"><span class="stage" data-stage="{stage}" title="{stage_name}">{state}</span>'
             '<div class="item-body"><span class="pill">{label}</span><h3>{title}</h3>'
-            '<p class="next"><span>Next</span>{next}</p><div class="meta">{src}{cta}</div></div></li>'.format(
-                stage=esc(stage), stage_name=esc(STAGES[stage]), state=esc(state), label=esc(item.get("label")),
+            '{deploy}<p class="next"><span>Next</span>{next}</p><div class="meta">{src}{cta}</div></div></li>'.format(
+                deploy=deploy_line(item), stage=esc(stage), stage_name=esc(STAGES[stage]), state=esc(state), label=esc(item.get("label")),
                 title=esc(item["title"]), next=esc(item.get("next_step")), src=source_chip(item),
                 cta=cta(item, "Continue with Claude", wip_prompt(item)))
         )

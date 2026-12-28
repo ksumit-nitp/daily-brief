@@ -29,6 +29,8 @@ FIELDS = [
     ("Slack handle", "Your Slack handle", "for example: @asha", False),
     ("Slack user ID", "Your Slack member ID", "Slack profile > three dots > Copy member ID. Empty: the agent finds it", False),
     ("GitHub login", "Your GitHub login", "", False),
+    ("Deploy confirmation", "Where can the brief confirm that your work is deployed",
+     "for example: DeployBot in Slack, #checkout-deploys, release notes in Notion, GitHub Actions. Empty: none", False),
 ]
 
 SECTIONS = [
@@ -190,7 +192,8 @@ def interview(text, found):
     me = bodies.get("Me", "")
     tools = ""
     for key, question, hint, required in FIELDS:
-        if key.startswith("Slack") and "Slack" not in tools or key == "GitHub login" and "GitHub" not in tools:
+        needs = "Slack" if key.startswith("Slack") else "GitHub" if key in ("GitHub login", "Deploy confirmation") else ""
+        if needs not in tools:
             continue
         saved = get_field(me, key)
         answer = ask_field(key, question, hint, required, saved or found.get(key, ""))

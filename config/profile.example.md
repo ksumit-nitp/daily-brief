@@ -16,6 +16,7 @@ Keep it short and true. Update it when your projects change.
 - Slack user ID: U00000000 (workspace: example.slack.com)
 - GitHub login: your-login (organisation: ExampleOrg)
 - Email: you@example.com
+- Deploy confirmation: DeployBot in Slack, release notes in Notion, GitHub Actions
 
 ## Top projects (most important first)
 
