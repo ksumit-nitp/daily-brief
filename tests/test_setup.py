@@ -83,7 +83,7 @@ class SetupTest(unittest.TestCase):
         self.assertEqual(got, OLD.replace("Role: Engineer", "Role: Lead").replace("new API\n", "new API\n\n2. Search\n".replace("\n\n", "\n")))
 
     def test_skips_questions_for_unused_tools(self):
-        got = interview("", ["", "PM", "", "Write specs", "", "", "gmail, calendar", "", "", "", "", "", "", ""])
+        got = interview("", ["", "PM", "", "Write specs", "", "", "gmail, calendar", "", "", "", "", "", ""])
         self.assertIn("- Tools: Gmail, Google Calendar\n", got)
         self.assertNotIn("Slack", got)
         self.assertNotIn("GitHub", got)

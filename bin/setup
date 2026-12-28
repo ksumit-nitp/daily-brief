@@ -187,7 +187,8 @@ def interview(text, found):
     me = bodies.get("Me", "")
     tools = ""
     for key, question, hint, required in FIELDS:
-        if key.startswith("Slack") and "Slack" not in tools or key == "GitHub login" and "GitHub" not in tools:
+        needs = "Slack" if key.startswith("Slack") else "GitHub" if key in ("GitHub login", "Deploy confirmation") else ""
+        if needs not in tools:
             continue
         saved = get_field(me, key)
         answer = ask_field(key, question, hint, required, saved or found.get(key, ""))
