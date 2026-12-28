@@ -7,7 +7,7 @@ const vm = require("node:vm");
 
 const script = fs.readFileSync(path.join(__dirname, "..", "template", "brief.js"), "utf8");
 
-async function clickCopy({ clipboard, execCommand, clicks = 1 }) {
+async function clickCopy({ clipboard, execCommand, clicks = 1, storageUnavailable = false }) {
   const timers = [];
   let onClick;
   const button = {
@@ -16,17 +16,28 @@ async function clickCopy({ clipboard, execCommand, clicks = 1 }) {
     addEventListener: (type, handler) => { onClick = handler; },
   };
   const area = { style: {}, select() {} };
+  const todo = {
+    getAttribute: () => "1",
+    querySelector: () => ({ addEventListener() {} }),
+  };
   vm.runInNewContext(script, {
     document: {
       body: { getAttribute: () => "2026-03-16", appendChild() {}, removeChild() {} },
-      querySelectorAll: (selector) => (selector === ".copy" ? [button] : []),
+      querySelectorAll: (selector) => {
+        if (selector === ".copy") return [button];
+        if (selector === ".todo" && storageUnavailable) return [todo];
+        return [];
+      },
       querySelector: () => null,
       createElement: () => area,
       execCommand,
     },
     navigator: clipboard ? { clipboard } : {},
     window: { isSecureContext: true },
-    localStorage: { getItem: () => null },
+    localStorage: { getItem() {
+      if (storageUnavailable) throw new Error("storage disabled");
+      return null;
+    } },
     setTimeout: (fn) => timers.push(fn),
     clearTimeout: (id) => { if (id) timers[id - 1] = () => {}; },
     setInterval() {},
@@ -64,4 +75,8 @@ test("uses the fallback when the clipboard refuses", async () => {
 
 test("returns to its own label after two fast clicks", async () => {
   assert.equal((await clickCopy({ execCommand: () => true, clicks: 2 })).after, "Copy prompt");
+});
+
+test("copy still works when file storage is disabled", async () => {
+  assert.equal((await clickCopy({ execCommand: () => true, storageUnavailable: true })).shown, "Copied");
 });

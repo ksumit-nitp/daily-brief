@@ -18,14 +18,22 @@
   document.querySelectorAll(".todo").forEach(function (todo) {
     var key = storageKey(todo.getAttribute("data-key"));
     var box = todo.querySelector("input[type=checkbox]");
-    if (localStorage.getItem(key) === "1") {
-      box.checked = true;
-      todo.classList.add("done");
+    try {
+      if (localStorage.getItem(key) === "1") {
+        box.checked = true;
+        todo.classList.add("done");
+      }
+    } catch (error) {
+      // The brief can be opened from a file with storage disabled.
     }
     box.addEventListener("change", function () {
       todo.classList.toggle("done", box.checked);
-      if (box.checked) localStorage.setItem(key, "1");
-      else localStorage.removeItem(key);
+      try {
+        if (box.checked) localStorage.setItem(key, "1");
+        else localStorage.removeItem(key);
+      } catch (error) {
+        // Keep the checkbox usable for the current page.
+      }
       syncAllDone();
     });
   });
