@@ -133,6 +133,14 @@ Add `--no-open` to `daily-brief` or `daily-brief new` to keep the browser closed
 `daily-brief` calls the scripts in `bin/`: `run-brief`, `away`, `install` and `uninstall`. The popup is
 `bin/ask`. You can run them directly. To remove the command, delete `~/.local/bin/daily-brief`.
 
+## What a brief reads
+
+- **Messages, mail, docs and meetings:** all from the end of the previous good scan to now.
+- **Your open PRs:** those that changed in the last two weeks. An older PR is in the brief only when it is
+  approved, needs changes, or a person or a ticket names it.
+- **Long lists:** it reads all pages, up to 500 rows of one list.
+- **What it could not read:** the top of **Today** names the source. The next brief reads that part first.
+
 ## Weekends and leave
 
 Each brief reads everything from the end of the previous good scan to now. The agent knows that you have

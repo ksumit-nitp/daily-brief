@@ -31,7 +31,9 @@ unclear, keep reading or leave the item out. An item you could not confirm is wo
 - **Previous brief**: if a path is given, read it first. Do not repeat an update it already reported
   unless something material changed. Re-check each of its to-dos and work items (an older brief also has
   `push_forward` items). Carry one forward only after you checked that it was not completed, handed off or
-  withdrawn. An item that you carry forward keeps its `task_id` and its `asked_on`.
+  withdrawn. An item that you carry forward keeps its `task_id` and its `asked_on`. If its `gaps` name something
+  that it did not read, read that now, from the start of its window: `since` in `scan.json` in the same folder,
+  in epoch seconds. If you cannot read it now either, keep the line in `gaps`.
 
 ## Step 1: Orient
 
@@ -66,22 +68,34 @@ weekend, or days the user was on leave. The user has seen nothing from the windo
 not only the last day. When it covers more than one working day, say so in the greeting in a light
 way, and prefer what is still open or still matters today over what came and went.
 
+A list tool returns only its first page. Read the next pages until there is no more, or until the results
+are older than you need. Read at most 500 rows of one list. If more are left, add a line to `gaps` that says
+how many you read.
+
 - **Slack**: direct messages to the user; mentions of the user; threads they posted in that have new
   replies; the channels listed in the profile. Use the user's Slack ID from the profile for searches.
   If the profile has only a handle, a name or an email, find the ID with the Slack user search first, and
   make sure that it is the same person.
-  Open each promising thread and read it to the last message.
+  Open each promising thread and read it to the last message. If a message that the user sent shows a password, a
+  token or a key, a to-do is to delete that message. Name the chat and the date, and never copy the value.
 - **Gmail**: mail addressed to the user in the window, unread first. Skip newsletters, marketing and
-  automated noise, but keep automated mail that carries a real ask (access reviews, audit requests,
-  review requests, incident mails that name the user's services).
-- **GitHub** (with `gh`): PRs where review is requested from the user
-  (`gh search prs --review-requested=@me --state=open`); the user's own open PRs and their latest
-  reviews, comments and checks (`gh search prs --author=@me --state=open`, then `gh pr view <url>
-  --json reviews,comments,statusCheckRollup,mergeable,updatedAt`); issues and PRs that mention the user
-  (`gh search issues --mentions=@me '--updated=>=<date>'`).
-- **Notion**: pages and comments that mention the user or that changed in their projects; tasks
-  assigned to them.
-- **Google Drive**: docs shared with the user or commented on in the window, when they tie to a project.
+  automated noise, but keep automated mail that carries a real ask (access reviews, audit requests, review
+  requests, incident mails that name the user's services). A notification mail is covered when you read its
+  PR or page in the other tool. Open the mail thread when it has a request, a deadline or a conversation of
+  its own.
+- **GitHub** (with `gh`): give each `gh search` `--limit 500`, because it returns 30 results without it, and
+  `--json` with only the fields that you need. Find the PRs where review is requested from the user and that
+  changed in the last two weeks (`gh search prs --review-requested=@me --state=open '--updated=>=<date>'
+  --limit 500`); the user's own open PRs (see the user's own work below); issues and PRs that mention the
+  user (`gh search issues --mentions=@me --include-prs '--updated=>=<date>' --limit 500`).
+- **Notion**: pages and comments that mention the user or that changed in their projects; tasks assigned to
+  them. In a task database, filter by assignee and open status in the query itself. One query returns at
+  most 100 rows: get the next page with `start_cursor` or, in SQL, with `LIMIT 100 OFFSET 100`, then `OFFSET 200`. Use the rows
+  to find candidates, then open the page and the comments of each one that can need an action.
+- **Google Drive**: docs shared with the user or commented on in the window, when they tie to a project, a
+  direct ask or a meeting of today or the next working day. Read their content and their comments
+  (`includeComments` in the Drive connector). Also search for comments assigned to the user (`followUp =
+  'assignedcomments'`). The other files are not a gap.
 - **Calendar**: if a calendar tool is available (for example a Google Calendar connector), read today,
   tomorrow and the next working day. If no calendar tool works, set `day.calendar_connected` to false,
   leave `day.events` empty, and add a line to `gaps`. Meetings the user organises or presents at today or
@@ -103,11 +117,17 @@ way, and prefer what is still open or still matters today over what came and wen
   what was promised, to whom and by when in the body and in the `cta_prompt`.
 - **The user's own work in progress** (for `in_progress`). Look past the scan window
   here, up to two weeks back, because ongoing work does not restart each day:
-  - all the user's open PRs, drafts included (`gh search prs --author=@me --state=open --limit 50`), and
-    for each the review decision, unresolved comments, checks and mergeability
-    (`gh pr view <url> --json title,isDraft,reviewDecision,reviews,comments,statusCheckRollup,mergeable,updatedAt`);
-  - the user's PRs merged in the last week (`gh search prs --author=@me --merged '--merged-at=>=<date>'`);
-    check the deploy of each one (see Deploys);
+  - the user's open PRs that changed in the last two weeks, drafts included (`gh search prs --author=@me
+    --state=open '--updated=>=<date>' --limit 500`), and for each the review decision, unresolved comments,
+    checks and mergeability (`gh pr view <url> --json
+    title,isDraft,reviewDecision,reviews,comments,statusCheckRollup,mergeable,updatedAt`). A check can have
+    more than one run: only its newest run counts. If that run failed, name the check in `blocker`, except a
+    gate that only waits for an approval;
+  - the user's older open PRs, only when something is still to do: search again with `'--updated=<<date>'`
+    and `--review=approved`, then with `--review=changes_requested`, and add those that a person, a ticket
+    or the previous brief names. Leave the other old PRs out. They are not a gap;
+  - the user's PRs merged in the last week (`gh search prs --author=@me --merged
+    '--merged-at=>=<date>' --limit 500`); check the deploy of each one (see Deploys);
   - tasks assigned to the user that are not done, in the Notion task databases named in the profile;
   - the user's own Slack messages and emails where they promised work ("I'll", "will do", "on it",
     "let me check", "I will raise a PR") and the work is not done yet;
@@ -129,10 +149,12 @@ build or test run that passed is not a deploy. Then find out if that release con
 
 Then:
 - The release contains the PR and it succeeded for all of production: the PR is done, leave it out.
-- All other results: keep the PR, in `in_progress` or as a to-do (Step 4), and give the item its `deploy`: `contains_pr`, `result`, `version`,
+- All other results: keep the PR in `in_progress`. It is a to-do only with evidence that the user must act: they own
+  the deploy that is still to do, the release failed or is paused, or they promised a follow-up. Give the item its `deploy`: `contains_pr`, `result`, `version`,
   `environment`, `full_rollout`, `proof` and the `url` of what you read. Normalize confirmed production
   aliases to `production`. Set `full_rollout` true only when the evidence confirms the release reached
-  all of production. When the answer is unknown, the next step says where to check. Group PRs only
+  all of production. When the answer is unknown, `proof` says where you looked and
+  which evidence is missing, and the next step says where to check. Group PRs only
   when the same evidence covers every PR in the item.
 - The repo has nothing to deploy (a library, docs, config that applies at merge): leave the PR out.
 - No `Deploy confirmation` line: search no further, and keep the PR, as unknown, only if a ticket, a person
@@ -308,7 +330,8 @@ example `https://app.slack.com/client`, `https://mail.google.com/mail/u/0/#inbox
 **gaps**: one short line for each source that failed, that is not connected, or where the part that you did not read
 can hide an action. Start with the name of the source and a colon ("Gmail: the search failed, so new mail is
 missing"). It is not a gap when you read the same facts in another source, or when a deploy is unknown: the item
-shows that. The page shows these lines at the top. Empty if all worked.
+shows that. Say exactly what you did not read, because the next brief reads it first. The page shows these lines at
+the top. Empty if all worked.
 
 ## Writing rules
 

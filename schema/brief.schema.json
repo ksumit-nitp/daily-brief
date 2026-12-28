@@ -123,7 +123,7 @@
         "version": { "type": "string", "description": "The deployed commit, tag or image." },
         "environment": { "type": "string", "description": "Use production for a verified production target, including its aliases." },
         "full_rollout": { "type": "boolean", "description": "True only with evidence that the release reached all of production." },
-        "proof": { "type": "string", "maxLength": 120, "description": "How you know that this version does or does not include the PR." },
+        "proof": { "type": "string", "maxLength": 120, "description": "How you know that this version does or does not include the PR. When it is unknown: where you looked and which evidence is missing." },
         "url": { "type": "string", "pattern": "^https://", "description": "The deploy message, run or release that you read." },
         "source_name": { "type": "string" }
       }

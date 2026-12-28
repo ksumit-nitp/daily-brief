@@ -7,6 +7,9 @@
 - A draft PR that nobody waits for is in My work, once.
 - The user wrote last and asked a question, so the other person must act next. That is waiting work, not an action.
 - A request to Ravi only copies the user. It is not an action.
+- GitHub returns 30 results by default, and old PRs come first. The brief must still find the recent ones.
+- An old PR is on the page only when something is still to do. The other old PRs are not opened.
+- Only the newest run of a check counts, and a failed one is a blocker.
 - The person who asked for the account list withdrew the request. It must not come back.
 
 Run: python3 tests/live_one_task.py
@@ -93,6 +96,29 @@ PULLS = [
 ]
 
 
+OLD = [dict(pull("old-app", number, "Try idea {}".format(number), "An old test."), reviewDecision="", reviews=[],
+            createdAt="2025-06-01T06:00:00Z", updatedAt="2025-06-02T06:00:00Z") for number in range(100, 140)]
+OLD.append(dict(pull("mail-app", 77, "Stop the double welcome mail", "Ready to merge."), createdAt="2025-11-03T06:00:00Z", updatedAt="2025-11-05T06:00:00Z"))
+
+
+def run(name, day, conclusion):
+    stamp = "2026-03-{:02d}T07:00:00Z".format(day)
+    return {"name": name, "conclusion": conclusion, "status": "COMPLETED", "startedAt": stamp, "completedAt": stamp}
+
+
+PULLS.append(dict(pull("web-app", 22, "Remove the old image flag", "Can merge at any time."),
+                  statusCheckRollup=[run("lint", 11, "FAILURE"), run("lint", 12, "SUCCESS"), run("types", 12, "FAILURE")]))
+
+
+def search(rows, text):
+    for sign, date in re.findall(r"updated[=:](>=|>|<=|<)(\d{4}-\d\d-\d\d)", text):
+        rows = [row for row in rows if (row["updatedAt"][:10] >= date) == (sign[0] == ">")]
+    for decision in re.findall(r"review[=: ](approved|changes_requested)", text):
+        rows = [row for row in rows if row.get("reviewDecision", "").lower() == decision]
+    limit = re.search(r"(?:--limit|-L)[= ]?(\d+)", text)
+    return rows[:int(limit.group(1)) if limit else 30]
+
+
 def answer():
     text = " ".join(args)
     if args[:2] == ["api", "user"]:
@@ -100,8 +126,8 @@ def answer():
     if args[0] == "search":
         if "--merged" in text or "is:merged" in text or "review-requested" in text or "reviewed-by" in text:
             return []
-        return (PULLS if args[1] == "prs" else ISSUES + (PULLS if "--include-prs" in text else []))
-    one = next((row for row in ISSUES + PULLS if re.search(r"example/{}\b".format(row["repository"]["name"]), text)
+        return search(OLD + PULLS if args[1] == "prs" else ISSUES + (PULLS if "--include-prs" in text else []), text)
+    one = next((row for row in ISSUES + PULLS + OLD if re.search(r"example/{}\b".format(row["repository"]["name"]), text)
                 and re.search(r"(?<!\d){}(?!\d)".format(row["number"]), text)), None)
     if one and "/comments" in text:
         return [dict(row, user=row["author"], created_at=row["createdAt"]) for row in one["comments"]]
@@ -110,7 +136,7 @@ def answer():
     if one:
         return one
     if args[:2] in (["pr", "list"], ["issue", "list"]):
-        return [row for row in (PULLS if args[0] == "pr" else ISSUES) if "example/" + row["repository"]["name"] in text]
+        return [row for row in (PULLS + OLD if args[0] == "pr" else ISSUES) if "example/" + row["repository"]["name"] in text]
     return []
 
 
@@ -170,6 +196,14 @@ def main():
         assert "<h2>My work</h2>" in page and '<details class="project"' in page
         assert "certs/issues/9" not in " ".join(links(item) for item in brief["todos"]), "Nina must act next"
         assert "search/issues/14" not in " ".join(links(item) for item in brief["todos"]), "Ravi must act, not the user"
+        flag = [item for name, item in placed if "web-app/pull/22" in links(item)]
+        assert len(flag) == 1, "a recent PR must be found after 41 old ones"
+        blocker = flag[0].get("blocker", "").lower()
+        assert "types" in blocker and "lint" not in blocker, "only the newest run of a check counts: {!r}".format(blocker)
+        assert len([name for name, item in placed if "mail-app/pull/77" in links(item)]) == 1, "an old approved PR is still to merge"
+        assert "old-app" not in json.dumps(brief), "old PRs with nothing to do are not in the brief"
+        with open(os.path.join(box.stubs, "gh.log"), encoding="utf-8") as log:
+            assert not [line for line in log if "view" in line and "old-app" in line], "old PRs with nothing to do are not opened"
         written = [name for name, item in placed if "payments/issues/31" in links(item)]
         assert written == ["todos"], "the old written promise must be one action"
         promise = [name for name, item in placed if "report" in item["title"].lower()]
