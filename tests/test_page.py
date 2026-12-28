@@ -89,6 +89,12 @@ class TodayTest(unittest.TestCase):
         self.assertIn("Lunch", fold)
         self.assertIn('<p class="ahead">Quiet day.</p>', html)
 
+    def test_each_work_button_says_that_claude_does_it(self):
+        html = today([todo(1, cta_label="Draft the reply"), todo(2), todo(3, cta_label="Ask Claude")]) + projects(work(1, cta_label="Fix the test"))
+        labels = re.findall(r'<a class="(cta[ a-z]*)"[^>]*>(.*?)</a>', html)
+        self.assertEqual(labels, [("cta", "Draft the reply with Claude"), ("cta", "Start with Claude"), ("cta", "Ask Claude"),
+                                  ("cta soft", "Fix the test with Claude")])
+
     def test_next_meeting_has_its_plan_button(self):
         self.assertIn(">Plan meeting</a>", before_fold(today([todo(1)], [event("10:00", "10:30", "Standup")])))
 

@@ -21,7 +21,8 @@ item with all its links. If two sections still have the same task, the page keep
 other at the end. If two different tasks name the same PR or ticket, both stay, and the end of the page says so.
 
 Each item has its evidence: a link, or the meeting, its date and the transcript time. Each item also has a
-button that opens claude.ai with a prepared request, and a **Copy prompt** button. The button of an update is
+button that opens a new Claude chat with a prepared request, for example **Draft the reply with Claude**, and a
+**Copy prompt** button. You read the request in the chat before you send it. The button of an update is
 **More info**. **Plan meeting** asks Claude to collect the context for a meeting, and shows only for meetings
 with other people that you attend. Only actions have a check box.
 

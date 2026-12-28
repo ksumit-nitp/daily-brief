@@ -151,11 +151,13 @@ def compose(*parts):
     return " ".join(p for p in (sentence(part) for part in parts) if p)
 
 
-def cta(item, default_label, fallback_prompt, fixed_label=False):
+def cta(item, default_label, fallback_prompt, fixed_label=False, primary=False):
     prompt = (item.get("cta_prompt") or "").strip() or fallback_prompt
     label = default_label if fixed_label else ((item.get("cta_label") or "").strip() or default_label)
     if not prompt or not label:
         return ""
+    if not fixed_label and "claude" not in label.lower():
+        label += " with Claude"
     url = safe_url(item.get("source_url") or item.get("url"))
     note = note_text(item)
     sources = [url] if url else ["my notes of " + note] if note else []
@@ -164,9 +166,9 @@ def cta(item, default_label, fallback_prompt, fixed_label=False):
         prompt = "{} Source: {}".format(sentence(prompt), " ".join(sources))
     href = CLAUDE_NEW_CHAT + urllib.parse.quote(prompt, safe="")
     return (
-        '<a class="cta soft" href="{href}" target="_blank" rel="noopener">{label}</a>'
+        '<a class="{cls}" href="{href}" target="_blank" rel="noopener" title="Opens a new Claude chat with this request">{label}</a>'
         '<button class="copy" type="button" data-prompt="{prompt}">Copy prompt</button>'
-    ).format(href=esc(href), label=esc(label), prompt=esc(prompt))
+    ).format(cls="cta" if primary else "cta soft", href=esc(href), label=esc(label), prompt=esc(prompt))
 
 
 def todo_prompt(item):
@@ -254,7 +256,7 @@ def todo_rows(items, day):
             '<div class="item-body">{pill}<h3>{title}</h3>{why}<p>{body}</p>{deploy}<div class="meta">{src}{cta}</div></div>'
             "</li>".format(key=item_key(item), pill=pill(item), title=esc(item["title"]),
                            why='<p class="why">{}</p>'.format(why) if why else "", body=esc(item.get("body")), deploy=deploy_line(item),
-                           src=source_chip(item), cta=cta(item, "Start with Claude", todo_prompt(item)))
+                           src=source_chip(item), cta=cta(item, "Start with Claude", todo_prompt(item), primary=True))
         )
     return '<ol class="todos">{}</ol>'.format("".join(rows))
 
