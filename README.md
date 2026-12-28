@@ -61,7 +61,7 @@ All output stays on your Mac, in `out/YYYY-MM-DD/`:
 | `run.json` | The time, turns, cost and refused tools of the run |
 | `run.log` | The log of the run |
 | `prompt.md` | The exact prompt that the agent received, if `BRIEF_KEEP_RUN_FILES` is `1` |
-| `scan.json` | The scan window, in epoch seconds. The next brief starts at `until` |
+| `scan.json` | The scan window and the time that the run finished, in epoch seconds. The next brief starts at `until` |
 | `failed/` | The files of the last run that failed, until a run is good |
 
 `out/latest` points to the newest brief.

@@ -38,7 +38,7 @@ class RunFilesTest(unittest.TestCase):
         self.assertNotIn("private text", run)
         self.assertEqual(json.loads(run)["denied_tools"], ["Write"])
         self.assertIn("--no-session-persistence", self.box.stub("args"))
-        self.assertIn("in 1.0 min, 3 turns", self.box.read(self.folder + "index.html"))
+        self.assertIn("Made by Claude Code in 0.0 min.", self.box.read(self.folder + "index.html"))
         self.assertEqual(self.box.run("run-brief", "--render-only").returncode, 0)
 
     def test_render_retry_also_discards_full_run_data(self):

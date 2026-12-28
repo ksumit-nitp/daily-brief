@@ -52,7 +52,6 @@ open_page() { [ "$OPEN_PAGE" = 1 ] && open "$OUT/index.html"; return 0; }
 
 render() {
   local optional=()
-  [ -f "$1/run.json" ] && optional+=(--run "$1/run.json")
   [ -f "$1/scan.json" ] && optional+=(--scan "$1/scan.json")
   python3 "$ROOT/bin/render.py" "$1/brief.json" "$1" --day "$DAY" ${optional[@]+"${optional[@]}"} >>"$LOG" 2>&1
 }
@@ -313,7 +312,7 @@ PY
 }
 
 write_scan() {
-  printf '{"since": %s, "until": %s, "previous_end": %s}\n' "$SINCE" "$SCAN_END" "${PREV_END:-null}" >"$STAGE/scan.json"
+  printf '{"since": %s, "until": %s, "previous_end": %s, "finished": %s}\n' "$SINCE" "$SCAN_END" "${PREV_END:-null}" "$(date +%s)" >"$STAGE/scan.json"
 }
 
 cd "$ROOT" || exit 1

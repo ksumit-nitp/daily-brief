@@ -1,6 +1,7 @@
 import datetime as dt
 import json
 import os
+import pathlib
 import re
 import sys
 import unittest
@@ -174,6 +175,14 @@ class WhatChangedTest(unittest.TestCase):
 
     def test_updates_have_no_check_box(self):
         self.assertNotIn("checkbox", render.render_updates({"updates": [todo(1)]}) + projects(work(1)))
+
+
+class FooterTest(unittest.TestCase):
+    def test_time_is_from_the_start_to_the_end_of_the_run(self):
+        self.assertIn("Made by Claude Code in 10.7 min.", render.render_footer({}, None, {"until": 1000, "finished": 1642}, [], [], pathlib.Path(ROOT), DAY))
+
+    def test_brief_without_an_end_time_shows_no_time(self):
+        self.assertNotIn("Made by", render.render_footer({}, None, {"until": 1000}, [], [], pathlib.Path(ROOT), DAY))
 
 
 class SchemaTest(unittest.TestCase):
