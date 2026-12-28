@@ -107,13 +107,17 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["start", "end", "title", "note"],
+            "required": ["start", "end", "title", "note", "can_plan"],
             "properties": {
               "start": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" },
               "end": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" },
               "title": { "type": "string" },
               "note": { "type": "string" },
               "url": { "type": "string", "pattern": "^https://" },
+              "can_plan": {
+                "type": "boolean",
+                "description": "True only for a meeting with other people that the user attends. False for personal blocks and declined meetings."
+              },
               "cta_prompt": {
                 "type": "string",
                 "description": "Prepares the user for this meeting. The page shows it as Plan meeting."

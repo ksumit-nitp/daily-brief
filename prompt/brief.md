@@ -237,8 +237,9 @@ Claude prompts), but no `cta_label`.
 
 **day**: today's events in 24-hour `HH:MM`, sorted. Add a short `note` only where you have real context
 (a thread about the meeting, a doc to read, a reason it matters). Otherwise `note` is an empty string.
-Give each meeting with other people that the user attends a `cta_prompt` (see Claude prompts). Leave it
-out for personal blocks (lunch, focus time) and for meetings the user declined.
+Set `can_plan` to true for each meeting with other people that the user attends, and give it a
+`cta_prompt` (see Claude prompts). Set `can_plan` to false, with no `cta_prompt`, for personal blocks
+(lunch, focus time) and for meetings the user declined.
 
 **looking_ahead**: one or two sentences that frame tomorrow (or Monday, on a Friday). Same tone as the
 greeting. Do not repeat items.

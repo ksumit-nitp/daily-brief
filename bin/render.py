@@ -330,7 +330,12 @@ def render_updates(brief):
     return block("New updates", '<ul class="updates">{}</ul>'.format("".join(rows)))
 
 
-def render_events(events, day, agent_chose):
+def can_plan(event):
+    # Briefs from before can_plan existed mark a meeting only with its prompt.
+    return bool(event.get("can_plan", event.get("cta_prompt")))
+
+
+def render_events(events, day):
     if not events:
         return '<p class="empty">Nothing on the calendar.</p>'
     rows = []
@@ -341,7 +346,7 @@ def render_events(events, day, agent_chose):
             title = '<a href="{}" target="_blank" rel="noopener">{}</a>'.format(esc(url), title)
         note = esc(event.get("note"))
         plan = ""
-        if event.get("cta_prompt") or (url and not agent_chose):
+        if can_plan(event):
             plan = '<div class="meta">{}</div>'.format(
                 cta(event, "Plan meeting", meeting_prompt(event, day), fixed_label=True))
         rows.append(
@@ -360,11 +365,10 @@ def render_day(brief, date):
                                  'Connect the Google Calendar connector to fill this in.</p>')
     events = sorted([e for e in day.get("events") or [] if e.get("start") and e.get("end")],
                     key=lambda e: e["start"])
-    agent_chose = any(e.get("cta_prompt") for e in events)
     morning = [e for e in events if e["start"] < "12:00"]
     afternoon = [e for e in events if e["start"] >= "12:00"]
     inner = ('<div class="halves"><div><h4>Morning</h4>{}</div><div><h4>Afternoon</h4>{}</div></div>').format(
-        render_events(morning, date, agent_chose), render_events(afternoon, date, agent_chose))
+        render_events(morning, date), render_events(afternoon, date))
     return block("Your day", inner, "day-block")
 
 
