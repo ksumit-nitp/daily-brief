@@ -12,7 +12,9 @@ Steps:
 2. Look for signs that the action is no longer the user's to do:
    - the user replied, did it, or said someone else will do it;
    - someone else answered the question or did the work;
-   - the PR is merged or closed, the ticket is done, the meeting or deadline has passed;
+   - the PR is merged or closed, the ticket is done, or the deadline has passed and nobody still needs it;
+   - it is prep for a meeting that is over (a follow-up that the user owes from a past meeting is still open
+     until it is done);
    - the same work shows as done in another tool (for example, asked in Slack but already merged on
      GitHub, or already sent by email);
    - nothing has happened on it for more than three days, nobody is waiting, and it began before the

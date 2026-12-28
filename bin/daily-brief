@@ -72,6 +72,11 @@ away_status() {
   fi
 }
 
+profile_status() {
+  local problem
+  if problem="$("$ROOT/bin/setup" --check 2>&1)"; then echo "ready"; else echo "$problem Run: daily-brief setup"; fi
+}
+
 row() { printf '  %-52s %s\n' "$1" "$2"; }
 
 info() {
@@ -80,6 +85,7 @@ info() {
   echo
   echo "${BOLD}Status${PLAIN}"
   printf '  %-16s %s\n' "Today's brief" "$(today_status)"
+  printf '  %-16s %s\n' "Profile" "$(profile_status)"
   printf '  %-16s %s\n' "Weekday popup" "$(job_status)"
   printf '  %-16s %s\n' "Away mode" "$(away_status)"
   echo
@@ -89,6 +95,7 @@ info() {
   row "Make a new brief now, also at the weekend." "daily-brief new"
   row "Make a new brief that reads from a date." "daily-brief new --since 2026-12-03"
   row "Open the newest brief, with no agent run." "daily-brief open"
+  row "Set or change your name, team, projects and tools." "daily-brief setup"
   row "Render today's brief again after a design change." "daily-brief render"
   row "Find why a brief failed." "daily-brief logs"
   row "Stop the popup up to your last day away." "daily-brief away 2026-12-24"
@@ -134,6 +141,7 @@ case "${1:-}" in
   render) shift; exec "$ROOT/bin/run-brief" --render-only "$@" ;;
   open) open_latest ;;
   logs) show_logs ;;
+  setup) shift; exec "$ROOT/bin/setup" "$@" ;;
   away) shift; exec "$ROOT/bin/away" "$@" ;;
   install) shift; exec "$ROOT/bin/install" "$@" ;;
   uninstall) shift; exec "$ROOT/bin/uninstall" "$@" ;;

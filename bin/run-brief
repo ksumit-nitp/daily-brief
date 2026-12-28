@@ -6,6 +6,7 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 [ -f "$ROOT/config/local.env" ] && . "$ROOT/config/local.env"
 
+PROFILE="${BRIEF_PROFILE:-$ROOT/config/profile.md}"
 MODEL="${BRIEF_MODEL:-opus}"
 FALLBACK_MODEL="${BRIEF_FALLBACK_MODEL:-sonnet}"
 VERIFIER_MODEL="${BRIEF_VERIFIER_MODEL:-sonnet}"
@@ -79,6 +80,15 @@ if [ -f "$AWAY_FILE" ]; then
   [[ "$DAY" > "$AWAY_UNTIL" ]] && rm -f "$AWAY_FILE"
 fi
 
+if [ -t 0 ] && ! "$ROOT/bin/setup" --check 2>/dev/null; then
+  "$ROOT/bin/setup"
+fi
+if ! PROBLEM="$("$ROOT/bin/setup" --check 2>&1)"; then
+  log "$PROBLEM Run: daily-brief setup. Then run: daily-brief"
+  notify "Set up your profile first. Run: daily-brief setup. Then run: daily-brief"
+  exit 1
+fi
+
 LOCK="$ROOT/out/.lock"
 if ! mkdir "$LOCK" 2>/dev/null; then
   log "Another run holds $LOCK. Stopping."
@@ -103,7 +113,7 @@ fi
 {
   cat "$ROOT/prompt/brief.md"
   printf '\n\n# Profile\n\n'
-  if [ -f "$ROOT/config/profile.md" ]; then cat "$ROOT/config/profile.md"; else cat "$ROOT/config/profile.example.md"; fi
+  cat "$PROFILE"
   printf '\n\n# Run context\n\n'
   printf -- '- Now: %s (%s)\n' "$(date '+%A %Y-%m-%d %H:%M %Z')" "$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
   printf -- '- Scan window starts: %s\n' "$SINCE"

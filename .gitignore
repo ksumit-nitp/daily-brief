@@ -1,6 +1,7 @@
 out/
 paintings/cache/
 config/profile.md
+config/profile.md.*
 config/local.env
 __pycache__/
 .DS_Store
