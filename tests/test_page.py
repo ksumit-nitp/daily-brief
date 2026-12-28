@@ -75,13 +75,18 @@ class TodayTest(unittest.TestCase):
         html = today([todo(1)], gaps=["Gmail search <failed>."], scan={"since": noon, "until": noon + 3 * 86400, "previous_end": noon - 86400})
         self.assertIn("Covers Fri 13 Mar, 12:00 PM to Mon 16 Mar, 12:00 PM", html)
         self.assertIn("Thu 12 Mar, 12:00 PM to Fri 13 Mar, 12:00 PM is not in this brief", html)
-        self.assertIn("<strong>Not checked:</strong> Gmail search &lt;failed&gt;.", html)
-        self.assertLess(html.index("Not checked"), html.index("<h2>Today</h2>"))
+        self.assertIn("<strong>Not fully checked:</strong> Gmail search &lt;failed&gt;.", html)
+        self.assertLess(html.index("Not fully checked"), html.index("<h2>Today</h2>"))
 
     def test_prompt_has_the_notes_and_the_supporting_links(self):
         note = {"meeting": "Team sync", "date": "2026-03-09", "file": "sync.txt"}
         html = today([todo(1, source_url=None, meeting_note=note, evidence=[{"name": "Doc", "url": "https://example.com/doc"}])])
         self.assertIn("Source: my notes of Team sync, Mon 9 Mar https://example.com/doc", html)
+
+    def test_many_gaps_are_one_line_that_names_each_source(self):
+        html = today([todo(1)], gaps=["Gmail: no access.", "Notion: 100 tasks <read>.", "GitHub: old PRs."])
+        self.assertIn("<summary><strong>Not fully checked:</strong> Gmail, Notion, GitHub</summary>", html)
+        self.assertIn("<p>Notion: 100 tasks &lt;read&gt;.</p>", html)
 
     def test_calendar_is_folded_and_keeps_every_event(self):
         html = today([todo(1)], [event("10:00", "10:30", "Standup"), event("14:00", "15:00", "Lunch", can_plan=False)], looking_ahead="Quiet day.")
@@ -159,6 +164,20 @@ class MyWorkTest(unittest.TestCase):
         self.assertIn('<span class="project-state">State 1</span>', projects(work(1)))
         self.assertIn('<span class="project-state">2 ready, 1 waiting</span>',
                       projects(work(1, stage="ready"), work(2, stage="waiting"), work(3, stage="ready")))
+
+    def test_three_projects_are_open_and_blocked_ones_are_first(self):
+        html = projects(*[work(n, "P{}".format(n), changed="New") for n in range(1, 5)], work(5, "P5", blocker="Tests fail"))
+        self.assertEqual(re.findall(r'<details class="project" open><summary><h3>(\w+)</h3>', html), ["P1", "P2", "P5"])
+        self.assertIn('<h3>P4</h3><span class="tag" data-tag="changed">Changed</span>', html)
+
+    def test_open_project_shows_three_items_with_the_blocked_ones_first(self):
+        html = projects(*[work(n, changed="New") for n in range(1, 6)], work(6, blocker="Tests fail"))
+        self.assertEqual(titles(before_fold(html)), ["Checkout", "Work 6", "Work 1", "Work 2"])
+        self.assertEqual(sorted(titles(html)), ["Checkout"] + ["Work {}".format(n) for n in range(1, 7)])
+
+    def test_folded_projects_say_how_many_are_blocked(self):
+        html = projects(*[work(n, "P{}".format(n)) for n in range(1, 10)], work(10, "P10", blocker="Tests fail"))
+        self.assertIn("<summary>2 more projects, 1 blocked</summary>", html)
 
     def test_ninth_project_is_folded_and_not_lost(self):
         html = projects(*[work(n, "Project {}".format(n)) for n in range(1, 10)])

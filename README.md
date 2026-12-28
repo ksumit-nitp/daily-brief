@@ -9,9 +9,10 @@ it uses. It has three sections:
   count, for example **9 more**. Each one says why it matters now, and how long a person waits ("Waiting since
   5 Mar"). Next to them is your next meeting. The full calendar opens with a click.
 - **My work**: the work that you own and that nobody waits for today, in one group for each project, with
-  its state, blocker and next step. Eight projects show, and the others are behind a count. Only the items
-  with a change, a blocker or a stopped deploy are open. The others are folded. A merged PR shows its deploy: **Deployed**
-  needs a link and a proof that the release contains the PR. Without them the page shows **Deploy unknown**.
+  its state, blocker and next step. Eight projects show, and the others are behind a count. At most three
+  projects are open: those with a blocker, a stopped deploy or a change. The others are folded. A merged
+  PR shows its deploy: **Deployed** needs a link and a proof that the release contains the PR. Without
+  them the page shows **Deploy unknown**.
 - **What changed**: at most five items of news from other people, each with the reason that it matters to you.
 
 The top of **Today** shows the time that the brief covers and each source that it could not read.

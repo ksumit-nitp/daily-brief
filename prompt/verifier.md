@@ -14,6 +14,9 @@ Steps:
 2. Look for signs that the action is no longer the user's to do:
    - the user replied, did it, or said someone else will do it;
    - someone else answered the question or did the work;
+   - the newest message is from the user and waits for an answer, so the other person must act next (KEEP it when a
+     near deadline means that the user must ask again today);
+   - the ask is to another person and only copies the user (cc);
    - the person who asked withdrew it, or a later message made it unnecessary;
    - the PR is closed, or it is merged and a release that contains it is in production (a later release of
      the same service is not proof); the ticket is done; the deadline has passed and nobody still needs it;
@@ -35,4 +38,4 @@ Return only one line of JSON, nothing else:
 
 or
 
-{"verdict": "DROP", "evidence": "<what you read>", "reason": "<done | answered | handed off | withdrawn | resolved elsewhere | stale | passed>"}
+{"verdict": "DROP", "evidence": "<what you read>", "reason": "<done | answered | handed off | waits for someone else | withdrawn | resolved elsewhere | stale | passed>"}

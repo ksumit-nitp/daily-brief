@@ -166,8 +166,8 @@ def cta(item, default_label, fallback_prompt, fixed_label=False, primary=False):
         prompt = "{} Source: {}".format(sentence(prompt), " ".join(sources))
     href = CLAUDE_NEW_CHAT + urllib.parse.quote(prompt, safe="")
     return (
-        '<a class="{cls}" href="{href}" target="_blank" rel="noopener" title="Opens a new Claude chat with this request">{label}</a>'
-        '<button class="copy" type="button" data-prompt="{prompt}">Copy prompt</button>'
+        '<span class="ask"><a class="{cls}" href="{href}" target="_blank" rel="noopener" title="Opens a new Claude chat with this request">{label}</a>'
+        '<button class="copy" type="button" data-prompt="{prompt}">Copy prompt</button></span>'
     ).format(cls="cta" if primary else "cta soft", href=esc(href), label=esc(label), prompt=esc(prompt))
 
 
@@ -232,6 +232,8 @@ def more(count, noun, inner):
 
 FIRST_COUNT = 3
 PROJECT_COUNT = 8
+OPEN_COUNT = 3
+GAP_COUNT = 2
 UPDATE_COUNT = 5
 
 
@@ -289,7 +291,13 @@ def render_coverage(brief, scan):
     if scan.get("previous_end") and scan["previous_end"] < scan["since"]:
         lines.append('<p class="gap">{} to {} is not in this brief. Your last brief ended before the scan window.</p>'.format(
             esc(fmt_moment(scan["previous_end"])), esc(fmt_moment(scan["since"]))))
-    lines += ['<p class="gap"><strong>Not checked:</strong> {}</p>'.format(esc(gap)) for gap in brief.get("gaps") or []]
+    gaps = [str(gap) for gap in brief.get("gaps") or [] if gap]
+    if len(gaps) > GAP_COUNT:
+        names = ", ".join(gap.split(":")[0] for gap in gaps)
+        lines.append('<details class="gap"><summary><strong>Not fully checked:</strong> {}</summary>{}</details>'.format(
+            esc(names), "".join("<p>{}</p>".format(esc(gap)) for gap in gaps)))
+    else:
+        lines += ['<p class="gap"><strong>Not fully checked:</strong> {}</p>'.format(esc(gap)) for gap in gaps]
     return '<div class="coverage">{}</div>'.format("".join(lines)) if lines else ""
 
 
@@ -366,27 +374,32 @@ def work_stage(item):
     return item.get("stage") if item.get("stage") in STAGES else "in_progress"
 
 
-def needs_a_look(item):
+def urgency(item):
+    """0: blocked, 1: changed, 2: neither."""
     stopped_deploy = "deploy" in item and deploy_state(item["deploy"]) in ("failed", "paused")
-    return bool(item.get("changed") or item.get("blocker") or work_stage(item) == "blocked" or stopped_deploy)
+    if item.get("blocker") or work_stage(item) == "blocked" or stopped_deploy:
+        return 0
+    return 1 if item.get("changed") else 2
 
 
 def work_rows(items):
     return '<ul class="wips">{}</ul>'.format("".join(map(work_row, items)))
 
 
-def render_project(items):
-    first = [item for item in items if needs_a_look(item)]
-    rest = [item for item in items if not needs_a_look(item)]
+def render_project(items, is_open):
+    first = [item for item in sorted(items, key=urgency) if urgency(item) < 2][:OPEN_COUNT]
+    rest = [item for item in items if item not in first]
     if len(items) == 1:
         state = items[0].get("state") or STAGES[work_stage(items[0])]
     else:
         stages = [work_stage(item) for item in items]
         state = ", ".join("{} {}".format(stages.count(stage), name.lower()) for stage, name in STAGES.items() if stage in stages)
+    tag = ("Blocked", "Changed", "")[min(map(urgency, items))]
     return (
-        '<details class="project"{opened}><summary><h3>{name}</h3><span class="project-state">{state}</span></summary>'
+        '<details class="project"{opened}><summary><h3>{name}</h3>{tag}<span class="project-state">{state}</span></summary>'
         '{rows}</details>').format(
-            opened=" open" if first else "", name=esc(items[0].get("label") or "Work"), state=esc(state),
+            opened=" open" if is_open else "", name=esc(items[0].get("label") or "Work"), state=esc(state),
+            tag='<span class="tag" data-tag="{}">{}</span>'.format(tag.lower(), tag) if tag else "",
             rows=work_rows(first) + more(len(rest), "", work_rows(rest)) if first else work_rows(rest))
 
 
@@ -396,10 +409,14 @@ def render_in_progress(brief):
         projects.setdefault(" ".join(str(item.get("label") or "Work").casefold().split()), []).append(item)
     if not projects:
         return ""
-    groups = [render_project(items) for items in projects.values()]
+    groups = list(projects.values())
+    level = {id(group): min(map(urgency, group)) for group in groups}
+    to_open = [id(group) for group in sorted(groups[:PROJECT_COUNT], key=lambda group: level[id(group)]) if level[id(group)] < 2]
+    rows = [render_project(group, id(group) in to_open[:OPEN_COUNT]) for group in groups]
     rest = groups[PROJECT_COUNT:]
-    noun = " project" if len(rest) == 1 else " projects"
-    return block("My work", "".join(groups[:PROJECT_COUNT]) + more(len(rest), noun, "".join(rest)), "work-block")
+    blocked = sum(level[id(group)] == 0 for group in rest)
+    noun = (" project" if len(rest) == 1 else " projects") + (", {} blocked".format(blocked) if blocked else "")
+    return block("My work", "".join(rows[:PROJECT_COUNT]) + more(len(rest), noun, "".join(rows[PROJECT_COUNT:])), "work-block")
 
 
 def update_rows(items):

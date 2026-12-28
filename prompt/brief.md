@@ -154,6 +154,10 @@ Drop a candidate, or move it to updates, when any of these is true:
 - It was resolved in another tool (asked in Slack, done in GitHub).
 - The person who asked withdrew it, or a later message made it unnecessary. Search for that message: it is
   often in a different thread from the ask.
+- The other person must act next: the newest message is from the user and waits for an answer. If the user owns
+  the work, put it in `in_progress` as `waiting` and name that person. It is a to-do only when a near deadline
+  means that the user must ask again today.
+- The ask is to another person and only copies the user (cc). It can still be an update.
 - It began before the scan window and nobody has touched it for more than three days. Anything that
   began inside the window is new to the user, however many days old it is.
 - It is prep for a meeting that is over, or it is tied to a deadline that has passed and nobody still needs
@@ -205,8 +209,8 @@ Then put each task in one section, the first one that fits:
 
 First make the full candidate list. When the next step of a `ready` or `waiting` piece of in-progress work
 is one action that the user can do today and it matters to a top project (merge and deploy an approved PR,
-ask a named person for an approval), make it a candidate. With a `KEEP` verdict it moves from `in_progress` to
-`todos`. With a `DROP` verdict it stays in `in_progress` if the work is still open.
+ask a named person for an approval), make it a candidate. With a `KEEP` verdict it moves from `in_progress`
+to `todos`. With a `DROP` verdict it stays in `in_progress` if the user owns the work and it is still open.
 
 For every to-do candidate, call the Agent tool with `subagent_type: "todo-verifier"`. Send all calls in
 parallel, one per task, not one per source. In each prompt give the title, all the links of the task, the
@@ -248,16 +252,19 @@ and a `cta_prompt` (see Claude prompts).
 **in_progress** (most important project first; the page shows eight projects and folds the others): work the
 user owns that is under way: their open PRs, their assigned tasks, docs they are writing, meetings they are
 planning, fixes that nobody waits for. The page makes one group from all items with the same `label`, so
-write the project name in the same way each time. Do not use a label for a kind of work ("Clean-up",
-"Reviews") when the items belong to different projects. When approved PRs of one project have the same next
-step, put them in one item and name each repo and PR number.
+write the project name in the same way each time. Use at most eight labels. Start from the profile's `Top
+projects`: a small one is one label. Split a large one by feature or service, with the name that the user's
+tickets or repos use ("Group page removal", "billing-service"): a feature with two or more items is a label,
+and all the single items go together under one label ("Other clean-up"). Never use a vague name such as
+"Backend work". When approved PRs of one project have the same next step, put them in one item and name each
+repo and PR number.
 
 For each item, give the project `label`, a `title` that names the work ("Remove the old search filters,
 web-app"), a `stage`, a short `state` in plain words (40 characters at most), a `next_step` (one sentence), a
 `cta_label` and a `cta_prompt` (see Claude prompts). Add two fields only when they are true, because the page
 opens a project that has one of them and folds the others:
 
-- `changed`: what is different from the previous brief and matters ("Ravi approved it on Friday").
+- `changed`: what is different from the previous brief and changes the next step ("Ravi approved it on Friday").
 - `blocker`: what stops the work ("Snapshot tests fail after the rebase").
 
 Give `asked_on` too when somebody asked for the work or the user promised it.
@@ -298,8 +305,10 @@ example `https://app.slack.com/client`, `https://mail.google.com/mail/u/0/#inbox
 
 **items_read**: your honest estimate of how many messages, emails, PRs, pages and events you read.
 
-**gaps**: one short line per source that failed, that you read only in part, or that is not connected. Name the
-source and what is missing. The page shows these lines at the top. Empty if all worked.
+**gaps**: one short line for each source that failed, that is not connected, or where the part that you did not read
+can hide an action. Start with the name of the source and a colon ("Gmail: the search failed, so new mail is
+missing"). It is not a gap when you read the same facts in another source, or when a deploy is unknown: the item
+shows that. The page shows these lines at the top. Empty if all worked.
 
 ## Writing rules
 

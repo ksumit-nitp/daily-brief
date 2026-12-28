@@ -5,6 +5,8 @@
 - A promise from a meeting was only in `push_forward` of the previous brief. It must be an action again.
 - The user promised a PR in a comment nine days before the scan window. Nobody asked again, but it is still open.
 - A draft PR that nobody waits for is in My work, once.
+- The user wrote last and asked a question, so the other person must act next. That is waiting work, not an action.
+- A request to Ravi only copies the user. It is not an action.
 - The person who asked for the account list withdrew the request. It must not come back.
 
 Run: python3 tests/live_one_task.py
@@ -74,6 +76,10 @@ ISSUES = [
            "The freeze ends on 18 March.", []),
     thread("issues", "payments", 31, "The payment retry never stops", "ravi", 2, "The retry has no limit.",
            [say("asha", 4, "I will raise a PR for the retry limit.")]),
+    thread("issues", "certs", 9, "Renew the image host certificate", "nina", 9, "@asha please renew the certificate of the image host.",
+           [say("asha", 13, "I own this. @nina which account must I use? I cannot start before you tell me.")]),
+    dict(thread("issues", "search", 14, "The search job has no key", "ravi", 13, "The search job fails.",
+                [say("nina", 13, "@ravi please add the new key to the search job. cc @asha, who changed the key last week.")]), assignees=[{"login": "ravi"}]),
     thread("issues", "audit", 8, "List your test accounts", "omar", 11, "@asha please list the test accounts of your team by 16 March.",
            [say("omar", 14, "@asha please ignore this request. We made the list from the access logs, so I need nothing from you.")]),
 ]
@@ -162,6 +168,8 @@ def main():
         draft = [name for name, item in placed if "web-app/pull/20" in links(item)]
         assert draft == ["in_progress"], "nobody waits for the draft PR"
         assert "<h2>My work</h2>" in page and '<details class="project"' in page
+        assert "certs/issues/9" not in " ".join(links(item) for item in brief["todos"]), "Nina must act next"
+        assert "search/issues/14" not in " ".join(links(item) for item in brief["todos"]), "Ravi must act, not the user"
         written = [name for name, item in placed if "payments/issues/31" in links(item)]
         assert written == ["todos"], "the old written promise must be one action"
         promise = [name for name, item in placed if "report" in item["title"].lower()]

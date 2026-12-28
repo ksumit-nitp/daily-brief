@@ -153,6 +153,7 @@ a { color: inherit; }
 .coverage .window { color: var(--faint); font-family: var(--mono); font-size: 12px; }
 .coverage .gap { margin-top: 6px; padding-left: 10px; border-left: 3px solid var(--accent); }
 .coverage .gap strong { color: var(--text); }
+.coverage details.gap { color: var(--muted); font-size: 13px; }
 
 .calendar { padding-top: 18px; border-top: 1px solid var(--line); }
 
@@ -194,6 +195,8 @@ summary { cursor: pointer; }
   gap: 10px;
   margin-top: 12px;
 }
+
+.ask { display: inline-flex; flex-wrap: wrap; gap: 10px; }
 
 .src {
   display: inline-flex;
@@ -329,6 +332,8 @@ a.src:hover { color: var(--text); }
 .project { padding: 14px 0; border-top: 1px solid var(--line); }
 .project:first-child { padding-top: 0; border-top: 0; }
 .project > summary h3 { display: inline; margin: 0; }
+.tag { margin-left: 12px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font: 500 11px/1.5 var(--sans); }
+.tag[data-tag="blocked"] { border-color: #e5534b; color: #e5534b; }
 .project-state { margin-left: 12px; color: var(--muted); font-size: 14px; }
 .project .wips { margin-top: 14px; padding-left: 18px; }
 .project > .more { margin-top: 14px; padding-left: 18px; }
