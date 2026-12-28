@@ -6,6 +6,7 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 [ -f "$ROOT/config/local.env" ] && . "$ROOT/config/local.env"
 
+PROFILE="${BRIEF_PROFILE:-$ROOT/config/profile.md}"
 MODEL="${BRIEF_MODEL:-opus}"
 FALLBACK_MODEL="${BRIEF_FALLBACK_MODEL:-sonnet}"
 VERIFIER_MODEL="${BRIEF_VERIFIER_MODEL:-sonnet}"
@@ -112,7 +113,7 @@ fi
 {
   cat "$ROOT/prompt/brief.md"
   printf '\n\n# Profile\n\n'
-  cat "$ROOT/config/profile.md"
+  cat "$PROFILE"
   printf '\n\n# Run context\n\n'
   printf -- '- Now: %s (%s)\n' "$(date '+%A %Y-%m-%d %H:%M %Z')" "$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
   printf -- '- Scan window starts: %s\n' "$SINCE"

@@ -61,6 +61,11 @@ class ReadinessTest(unittest.TestCase):
         self.assertEqual(self.box.stub("runs"), "")
         self.assertFalse(self.box.exists("out/.lock"))
 
+    def test_runner_reads_the_same_custom_profile_it_checks(self):
+        custom = self.box.write("config/custom-profile.md", self.profile)
+        self.assertEqual(self.box.run("run-brief", BRIEF_PROFILE=custom).returncode, 0)
+        self.assertIn("- Name: Asha Rao", self.box.stub("prompt"))
+
     def test_info_names_the_problem(self):
         self.assertIn("There is no profile", self.box.run("daily-brief", "info").stdout)
 
