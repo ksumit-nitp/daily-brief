@@ -157,6 +157,10 @@ a { color: inherit; }
 
 .calendar { padding-top: 18px; border-top: 1px solid var(--line); }
 
+.today-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.expand { padding: 4px 11px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--muted); font: 500 12px/1.5 var(--sans); white-space: nowrap; cursor: pointer; }
+.expand:hover { color: var(--text); }
+.expand[hidden] { display: none; }
 summary { cursor: pointer; }
 .more > summary { color: var(--muted); font: 600 14px/1.6 var(--sans); }
 .more > summary:hover { color: var(--text); }

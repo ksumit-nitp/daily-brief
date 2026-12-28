@@ -284,10 +284,14 @@ def render_next_meeting(brief, now, day):
         "".join(rows), " hidden" if found else "")
 
 
+def window(scan):
+    return "Covers {} to {}".format(fmt_moment(scan["since"]), fmt_moment(scan["until"]))
+
+
 def render_coverage(brief, scan):
     lines = []
     if scan:
-        lines.append('<p class="window">Covers {} to {}</p>'.format(esc(fmt_moment(scan["since"])), esc(fmt_moment(scan["until"]))))
+        lines.append('<p class="window">{}</p>'.format(esc(window(scan))))
     if scan.get("previous_end") and scan["previous_end"] < scan["since"]:
         lines.append('<p class="gap">{} to {} is not in this brief. Your last brief ended before the scan window.</p>'.format(
             esc(fmt_moment(scan["previous_end"])), esc(fmt_moment(scan["since"]))))
@@ -312,7 +316,7 @@ def render_today(brief, now, day, scan):
     else:
         inner = '<p class="empty">Nothing needs you today. Enjoy the quiet.</p>'
     return (
-        '<section class="block today-block">{coverage}<div><h2>Today</h2>{next}</div>'
+        '<section class="block today-block">{coverage}<div><div class="today-head"><h2>Today</h2><button type="button" class="expand" hidden>Expand all</button></div>{next}</div>'
         '<div class="block-body">{inner}</div>{calendar}</section>'
     ).format(coverage=render_coverage(brief, scan), next=render_next_meeting(brief, now, day), inner=inner,
              calendar=render_calendar(brief, day))
@@ -502,6 +506,12 @@ def render_archive(out_dir, day):
     return '<p class="archive">Earlier briefs: {}</p>'.format(links)
 
 
+def model_name(model):
+    """claude-opus-5-6 becomes Opus 5.6."""
+    parts = re.match(r"(?:claude-)?([a-z]+)((?:-\d{1,2}(?!\d)){0,2})", model)
+    return " ".join([parts.group(1).capitalize(), parts.group(2).strip("-").replace("-", ".")]).strip() if parts else model
+
+
 def render_footer(brief, painting, scan, joined, repeats, out_dir, day):
     sources = [s for s in brief.get("sources") or [] if safe_url(s.get("url"))]
     chips = "".join(
@@ -510,6 +520,10 @@ def render_footer(brief, painting, scan, joined, repeats, out_dir, day):
     count = brief.get("items_read") or 0
     lines = ['<p class="read">Read about {} items{}</p><div class="chips">{}</div>'.format(
         int(count), " from" if chips else "", chips)]
+    reviews = int(brief.get("github_only_reviews") or 0)
+    if reviews:
+        lines.append('<p class="read"><a href="https://github.com/pulls/review-requested" target="_blank" rel="noopener">{} PR{}</a> '
+                     'for your review only on GitHub</p>'.format(reviews, "" if reviews == 1 else "s"))
     for kept, section, item in joined:
         blocker = " Blocked by: {}".format(item["blocker"]) if item.get("blocker") else ""
         lines.append('<p class="repeat">Joined with {}: {} (from {}).{}</p>'.format(
@@ -523,7 +537,10 @@ def render_footer(brief, painting, scan, joined, repeats, out_dir, day):
                                                  date=esc(painting["date"]), medium=esc(painting["medium"])))
     # duration_ms of the run leaves out the time that sub-agents work in the background.
     if scan.get("finished"):
-        lines.append('<p class="runmeta">Made by Claude Code in {:.1f} min.</p>'.format((scan["finished"] - scan["until"]) / 60.0))
+        model = " with {}".format(model_name(scan["model"])) if scan.get("model") else ""
+        effort = ", {} effort,".format(scan["effort"]) if model and scan.get("effort") else ""
+        lines.append('<p class="runmeta">Made by Claude Code{} in {:.1f} min. {}.</p>'.format(
+            esc(model + effort), (scan["finished"] - scan["until"]) / 60.0, esc(window(scan))))
     lines.append(render_archive(out_dir, day))
     return "<footer>{}</footer>".format("".join(lines))
 
@@ -534,6 +551,7 @@ def main():
     parser.add_argument("out_dir")
     parser.add_argument("--scan", help="since, until, previous_end and finished, in epoch seconds")
     parser.add_argument("--day", help="YYYY-MM-DD, defaults to today")
+    parser.add_argument("--expanded", action="store_true", help="open all folds when the page loads")
     args = parser.parse_args()
 
     brief = json.loads(Path(args.brief).read_text(encoding="utf-8"))
@@ -557,6 +575,7 @@ def main():
     values = {
         "page_title": esc("The {} Brief - {}".format(weekday, day.strftime("%d %B").lstrip("0"))),
         "day_iso": esc(day.isoformat()),
+        "view": "expanded" if args.expanded else "compact",
         "weekday": esc(weekday),
         "date_line": esc(day.strftime("%A, %d %B %Y")),
         "time_line": esc(now.strftime("%I:%M %p").lstrip("0")),

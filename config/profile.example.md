@@ -43,6 +43,7 @@ Keep it short and true. Update it when your projects change.
 
 - #team-x
 - #service-x-alerts
+- Review channel: #team-x-prs, team tag @team-x-backend
 
 ## Ignore
 

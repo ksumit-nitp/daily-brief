@@ -16,7 +16,8 @@ Steps:
    - someone else answered the question or did the work;
    - the newest message is from the user and waits for an answer, so the other person must act next (KEEP it when a
      near deadline means that the user must ask again today);
-   - the ask is to another person and only copies the user (cc);
+   - the ask is to another person and only copies the user (cc). A PR for review that tags the user's team is an
+     ask to the user: KEEP it while the PR is open, still needs an approval and has no review from the user;
    - the person who asked withdrew it, or a later message made it unnecessary;
    - the PR is closed, or it is merged and a release that contains it is in production (a later release of
      the same service is not proof); the ticket is done; the deadline has passed and nobody still needs it;

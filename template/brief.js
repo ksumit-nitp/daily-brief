@@ -78,6 +78,30 @@
     });
   });
 
+  var folds = Array.prototype.slice.call(document.querySelectorAll(".more, .project"));
+  var expand = document.querySelector(".expand");
+
+  function allOpen() {
+    return folds.every(function (fold) { return fold.open; });
+  }
+
+  function labelExpand() {
+    expand.textContent = allOpen() ? "Collapse all" : "Expand all";
+  }
+
+  function setAll(open) {
+    folds.forEach(function (fold) { fold.open = open; });
+    labelExpand();
+  }
+
+  if (expand && folds.length) {
+    expand.hidden = false;
+    expand.addEventListener("click", function () { setAll(!allOpen()); });
+    folds.forEach(function (fold) { fold.addEventListener("toggle", labelExpand); });
+    if (document.body.getAttribute("data-view") === "expanded") setAll(true);
+    else labelExpand();
+  }
+
   function markEvents() {
     var now = new Date();
     var pad = function (n) { return (n < 10 ? "0" : "") + n; };

@@ -12,7 +12,7 @@ args=()
 while [ $# -gt 0 ]; do
   if [ "$1" = --tools ]; then args+=(--tools "$LIVE_TOOLS"); shift 2; else args+=("$1"); shift; fi
 done
-HOME="$LIVE_HOME" exec "$LIVE_CLAUDE" "${args[@]}" --strict-mcp-config --setting-sources project --max-budget-usd 3
+HOME="$LIVE_HOME" exec "$LIVE_CLAUDE" "${args[@]}" --strict-mcp-config --setting-sources project --max-budget-usd 3 ${LIVE_MCP:+--mcp-config "$LIVE_MCP"}
 """
 
 # The end of a made-up gh: it prints what answer() returns, with the --json and --jq options.
@@ -39,10 +39,10 @@ print(json.dumps(data))
 '''
 
 
-def make_brief(box, tools, since):
+def make_brief(box, tools, since, **settings):
     box.command("claude", SHIM)
     env = dict(os.environ, PATH=box.stubs + ":" + os.environ["PATH"], STUB_DIR=box.stubs, FAKE_NOW=str(box.now), HOME=box.base,
-               BRIEF_ATTEMPTS="1", LIVE_TOOLS=tools, LIVE_HOME=os.environ["HOME"], LIVE_CLAUDE=shutil.which("claude"))
+               BRIEF_ATTEMPTS="1", LIVE_TOOLS=tools, LIVE_HOME=os.environ["HOME"], LIVE_CLAUDE=shutil.which("claude"), **settings)
     done = subprocess.run([box.path("bin/run-brief"), "--no-open", "--since", since], env=env, stdin=subprocess.DEVNULL,
                           stderr=subprocess.PIPE, universal_newlines=True, timeout=900)
     if done.returncode != 0:

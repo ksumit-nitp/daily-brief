@@ -53,6 +53,7 @@ open_page() { [ "$OPEN_PAGE" = 1 ] && open "$OUT/index.html"; return 0; }
 render() {
   local optional=()
   [ -f "$1/scan.json" ] && optional+=(--scan "$1/scan.json")
+  [ "${BRIEF_VIEW:-compact}" = expanded ] && optional+=(--expanded)
   python3 "$ROOT/bin/render.py" "$1/brief.json" "$1" --day "$DAY" ${optional[@]+"${optional[@]}"} >>"$LOG" 2>&1
 }
 
@@ -312,7 +313,17 @@ PY
 }
 
 write_scan() {
-  printf '{"since": %s, "until": %s, "previous_end": %s, "finished": %s}\n' "$SINCE" "$SCAN_END" "${PREV_END:-null}" "$(date +%s)" >"$STAGE/scan.json"
+  python3 - "$STAGE" "$SINCE" "$SCAN_END" "${PREV_END:-null}" "$(date +%s)" "$MODEL" "$FALLBACK_MODEL" "$EFFORT" <<'SCAN'
+import json, os, sys
+stage, since, until, previous_end, finished, model, fallback, effort = sys.argv[1:]
+with open(os.path.join(stage, "run.json"), encoding="utf-8") as source:
+    used = json.load(source).get("modelUsage") or {}
+wanted = [alias.split("[")[0] for alias in (model, fallback)]
+scan = {"since": int(since), "until": int(until), "previous_end": json.loads(previous_end), "finished": int(finished),
+        "model": next((name for alias in wanted for name in used if alias in name), model), "effort": effort}
+with open(os.path.join(stage, "scan.json"), "w", encoding="utf-8") as out:
+    json.dump(scan, out)
+SCAN
 }
 
 cd "$ROOT" || exit 1

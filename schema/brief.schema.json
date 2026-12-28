@@ -96,6 +96,7 @@
       }
     },
     "items_read": { "type": "integer", "minimum": 0 },
+    "github_only_reviews": { "type": "integer", "minimum": 0, "description": "PRs that ask for the user's review only on GitHub. They are not actions." },
     "gaps": {
       "type": "array",
       "description": "Sources that failed or were not connected, in plain words.",

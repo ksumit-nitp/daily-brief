@@ -76,6 +76,9 @@ how many you read.
   replies; the channels listed in the profile. Use the user's Slack ID from the profile for searches.
   If the profile has only a handle, a name or an email, find the ID with the Slack user search first, and
   make sure that it is the same person.
+  Look for PRs that need the user's review: a PR link in a direct message to them, in a message that tags them,
+  and in a message that tags their team. The `Review channel` line of the profile names the channel and the team
+  tag. Without that line, use a team tag only when its name matches the profile's `Team`.
   Open each promising thread and read it to the last message. If a message that the user sent shows a password, a
   token or a key, a to-do is to delete that message. Name the chat and the date, and never copy the value.
 - **Gmail**: mail addressed to the user in the window, unread first. Skip newsletters, marketing and
@@ -184,7 +187,8 @@ Drop a candidate, or move it to updates, when any of these is true:
   began inside the window is new to the user, however many days old it is.
 - It is prep for a meeting that is over, or it is tied to a deadline that has passed and nobody still needs
   it. A follow-up that the user owes from a past meeting stays open until it is done.
-- It went to a big group or list and does not name the user (this can still be an update).
+- It went to a big group or list and does not name the user (this can still be an update). A PR for review that
+  tags the user's team is an ask to the user: see the review levels in Step 6.
 
 Never drop an owned duty (on-call, maintenance sync, release) only because nobody asked.
 
@@ -263,6 +267,18 @@ without an answer moves up as it gets older: between two actions with a similar 
 ask is first. An open ask goes below its place in the previous brief only when the item above it has a nearer
 deadline or a bigger impact, not only because that item is new.
 
+A PR that waits for the user's review has a level. Use the highest one that fits:
+
+1. Someone sent it to the user: in a direct message, or in a message that tags them.
+2. A message with the PR tags the user's team, in a review channel or in another channel.
+3. The request is only on GitHub, also when GitHub names the user.
+
+Between two reviews the level comes first, before the deadline and the age. `why_now` says how it was asked ("Ravi sent
+it to you", "Your team was tagged in #checkout-prs"). A review is a to-do only while the PR is open, is not a
+draft, still needs an approval, and the user has not reviewed its newest version. When the profile has a `Review channel`
+line, a level 3 request is not an action and not an update: do not open the PR, and count it in
+`github_only_reviews`. Without that line, level 3 comes after all other actions.
+
 Each title names the action and the person ("Reply to Asha on the rollout plan"). `why_now` (90 characters at
 most) gives the deadline or the reason it matters today ("Blocks Ravi's release tomorrow"). For an open ask with
 no deadline, say who still waits and for what. `asked_on` is the date of the original ask or promise, not of the last
@@ -326,6 +342,9 @@ example `https://app.slack.com/client`, `https://mail.google.com/mail/u/0/#inbox
 `https://calendar.google.com`), most useful first.
 
 **items_read**: your honest estimate of how many messages, emails, PRs, pages and events you read.
+
+**github_only_reviews**: how many PRs of the last two weeks ask for the user's review only on GitHub (level 3). The
+footer shows the number. Leave it out when the profile has no `Review channel` line.
 
 **gaps**: one short line for each source that failed, that is not connected, or where the part that you did not read
 can hide an action. Start with the name of the source and a colon ("Gmail: the search failed, so new mail is

@@ -196,12 +196,29 @@ class WhatChangedTest(unittest.TestCase):
         self.assertNotIn("checkbox", render.render_updates({"updates": [todo(1)]}) + projects(work(1)))
 
 
+def footer(brief, **scan):
+    return render.render_footer(brief, None, scan, [], [], pathlib.Path(ROOT), DAY)
+
+
 class FooterTest(unittest.TestCase):
     def test_time_is_from_the_start_to_the_end_of_the_run(self):
-        self.assertIn("Made by Claude Code in 10.7 min.", render.render_footer({}, None, {"until": 1000, "finished": 1642}, [], [], pathlib.Path(ROOT), DAY))
+        self.assertIn("Made by Claude Code in 10.7 min. Covers ", footer({}, since=0, until=1000, finished=1642))
+
+    def test_footer_names_the_model_and_the_effort(self):
+        html = footer({}, since=0, until=1000, finished=1060, model="claude-opus-5-6", effort="high")
+        self.assertIn("Made by Claude Code with Opus 5.6, high effort, in 1.0 min.", html)
+
+    def test_model_names(self):
+        names = {"opus": "Opus", "claude-haiku-5-5-20261001": "Haiku 5.5", "claude-opus-5-6[1m]": "Opus 5.6", "claude-sonnet-5": "Sonnet 5"}
+        self.assertEqual({name: render.model_name(name) for name in names}, names)
+
+    def test_reviews_that_are_only_on_github_are_a_count(self):
+        self.assertIn(">3 PRs</a> for your review only on GitHub", footer({"github_only_reviews": 3}))
+        self.assertIn(">1 PR</a> for your review", footer({"github_only_reviews": 1}))
+        self.assertNotIn("for your review", footer({}))
 
     def test_brief_without_an_end_time_shows_no_time(self):
-        self.assertNotIn("Made by", render.render_footer({}, None, {"until": 1000}, [], [], pathlib.Path(ROOT), DAY))
+        self.assertNotIn("Made by", footer({}, since=0, until=1000))
 
 
 class SchemaTest(unittest.TestCase):

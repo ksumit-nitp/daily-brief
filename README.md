@@ -8,6 +8,8 @@ it uses. It has three sections:
 - **Today**: every action that needs you now, checked and ranked. Three show first, and the others are behind a
   count, for example **9 more**. Each one says why it matters now, and how long a person waits ("Waiting since
   5 Mar"). Next to them is your next meeting. The full calendar opens with a click.
+  **Expand all** next to the heading opens all actions, the full calendar and all projects. To open each page
+  that way, set `BRIEF_VIEW=expanded` (see Settings).
 - **My work**: the work that you own and that nobody waits for today, in one group for each project, with
   its state, blocker and next step. Eight projects show, and the others are behind a count. At most three
   projects are open: those with a blocker, a stopped deploy or a change. The others are folded. A merged
@@ -62,7 +64,7 @@ All output stays on your Mac, in `out/YYYY-MM-DD/`:
 | `run.json` | The time, turns, cost and refused tools of the run |
 | `run.log` | The log of the run |
 | `prompt.md` | The exact prompt that the agent received, if `BRIEF_KEEP_RUN_FILES` is `1` |
-| `scan.json` | The scan window and the time that the run finished, in epoch seconds. The next brief starts at `until` |
+| `scan.json` | The scan window and the time that the run finished, in epoch seconds, with the model and the effort. The next brief starts at `until` |
 | `failed/` | The files of the last run that failed, until a run is good |
 
 `out/latest` points to the newest brief.
@@ -138,6 +140,10 @@ Add `--no-open` to `daily-brief` or `daily-brief new` to keep the browser closed
 - **Messages, mail, docs and meetings:** all from the end of the previous good scan to now.
 - **Your open PRs:** those that changed in the last two weeks. An older PR is in the brief only when it is
   approved, needs changes, or a person or a ticket names it.
+- **PRs for your review:** first those that a person sent you in a direct message or with your name, then those
+  that tag your team. Add a line `Review channel: #team-x-prs, team tag @team-x-backend` to the Slack channels in
+  your profile. Then a request that is only on GitHub is not an action: the end of the page shows how many
+  there are.
 - **Long lists:** it reads all pages, up to 500 rows of one list.
 - **What it could not read:** the top of **Today** names the source. The next brief reads that part first.
 
@@ -168,6 +174,7 @@ Copy `config/local.env.example` to `config/local.env` and change the values:
 | `BRIEF_TIMEOUT_MIN` | `25` | Stop a run after this number of minutes |
 | `BRIEF_ATTEMPTS` | `2` | The number of attempts before the run fails |
 | `BRIEF_OPEN` | `1` | Set to `0` to not open the browser |
+| `BRIEF_VIEW` | `compact` | Set to `expanded` to open each page with all actions, the full calendar and all projects open |
 | `BRIEF_MAX_LOOKBACK_DAYS` | `14` | The longest window, in days, after a gap |
 | `BRIEF_LATER_MIN` | `60` | The minutes to wait before the popup asks again after **Later** |
 | `BRIEF_KEEP_RUN_FILES` | `0` | Set to `1` to keep the prompt, the full result and the Claude session of each run |
@@ -192,10 +199,10 @@ Tests, with no cost:
 
 ```bash
 python3 -m unittest discover -s tests
-node --test tests/copy_button.test.js
+node --test tests/*.test.js
 ```
 
-`tests/live_one_task.py`, `tests/live_meeting_notes.py` and `tests/live_deploy_check.py` run the real Claude on
+The `tests/live_*.py` files, except `live_claude.py`, run the real Claude on
 made-up data. They cost money, and those with a made-up `gh` need `jq`.
 
 ## Safety

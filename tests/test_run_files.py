@@ -30,7 +30,7 @@ class RunFilesTest(unittest.TestCase):
         self.assertEqual(self.box.stub("runs"), "")
 
     def test_good_run_keeps_only_what_the_page_needs(self):
-        self.box.result(self.box.sample(), result="private text", total_cost_usd=1.5,
+        self.box.result(self.box.sample(), result="private text", total_cost_usd=1.5, modelUsage={"claude-sonnet-5-6": {}, "claude-opus-5-6": {}},
                         permission_denials=[{"tool_name": "Write", "tool_input": {"content": "private text"}}])
         self.assertEqual(self.box.run("run-brief").returncode, 0)
         self.assertEqual([self.box.exists(self.folder + name) for name in ("prompt.md", "agents.json", "settings.json")], [False] * 3)
@@ -38,8 +38,20 @@ class RunFilesTest(unittest.TestCase):
         self.assertNotIn("private text", run)
         self.assertEqual(json.loads(run)["denied_tools"], ["Write"])
         self.assertIn("--no-session-persistence", self.box.stub("args"))
-        self.assertIn("Made by Claude Code in 0.0 min.", self.box.read(self.folder + "index.html"))
+        self.assertIn("Made by Claude Code with Opus 5.6, medium effort, in 0.0 min. Covers ", self.box.read(self.folder + "index.html"))
         self.assertEqual(self.box.run("run-brief", "--render-only").returncode, 0)
+
+    def test_footer_names_the_fallback_model_when_it_made_the_brief(self):
+        self.box.result(self.box.sample(), modelUsage={"claude-sonnet-5-6": {}})
+        self.box.run("run-brief")
+        self.assertIn("with Sonnet 5.6, medium effort,", self.box.read(self.folder + "index.html"))
+
+    def test_view_setting_applies_to_each_page(self):
+        self.box.run("run-brief")
+        self.assertIn('data-view="compact"', self.box.read(self.folder + "index.html"))
+        self.box.write("config/local.env", "BRIEF_VIEW=expanded\n")
+        self.box.run("run-brief", "--render-only")
+        self.assertIn('data-view="expanded"', self.box.read(self.folder + "index.html"))
 
     def test_render_retry_also_discards_full_run_data(self):
         template = self.box.read("template/brief.html")
