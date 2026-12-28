@@ -77,7 +77,12 @@ def field_pattern(key):
 
 def get_field(body, key):
     match = field_pattern(key).search(body)
-    return " ".join(match.group(1).split()) if match else ""
+    if not match:
+        return ""
+    value = match.group(1)
+    if key == "Meeting notes":
+        return re.sub(r"\n[ \t]+", " ", value).strip()
+    return " ".join(value.split())
 
 
 def set_field(body, key, value):
@@ -104,7 +109,7 @@ def folder_error(place):
 
 def clean(key, value):
     """Return (value, error)."""
-    value = " ".join(value.split())
+    value = value.strip() if key == "Meeting notes" else " ".join(value.split())
     if not value:
         return "", ""
     if key == "Slack user ID":

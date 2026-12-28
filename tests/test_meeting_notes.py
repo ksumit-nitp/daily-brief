@@ -34,7 +34,8 @@ class EvidenceTest(unittest.TestCase):
 
     def test_item_with_no_evidence_is_dropped(self):
         for fields in ({}, {"source_url": "file:///notes.txt"}, {"meeting_note": {}}, {"meeting_note": dict(NOTE, date="Friday")},
-                       {"meeting_note": dict(NOTE, meeting="")}, {"meeting_note": "Checkout sync"}):
+                       {"meeting_note": dict(NOTE, meeting="")}, {"meeting_note": dict(NOTE, file="")},
+                       {"meeting_note": "Checkout sync"}):
             with self.subTest(fields):
                 self.assertNotIn("Send Meera", page(promise(**fields)))
 
@@ -54,6 +55,11 @@ class EvidenceTest(unittest.TestCase):
 
     def test_two_promises_of_one_meeting_have_their_own_check_box(self):
         first, second = promise(meeting_note=NOTE), promise(meeting_note=dict(NOTE, time="00:20:00"))
+        self.assertNotEqual(render.item_key(first), render.item_key(second))
+
+    def test_different_files_at_the_same_time_get_different_keys(self):
+        first = promise(meeting_note=NOTE)
+        second = promise(meeting_note=dict(NOTE, file="another-summary.txt"))
         self.assertNotEqual(render.item_key(first), render.item_key(second))
 
     def test_schema_needs_a_link_or_a_note(self):

@@ -137,7 +137,7 @@ while IFS= read -r place; do
     *) continue ;;
   esac
   if [ -d "$place" ]; then NOTES_DIRS+=(--add-dir "$place"); else log "The meeting notes folder $place does not exist."; fi
-done < <(sed -n 's/^- Meeting notes:[[:space:]]*//p' "$ROOT/config/profile.md" | tr ',' '\n' | sed 's/^ *//; s/ *$//')
+done < <(sed -n 's/^- Meeting notes:[[:space:]]*//p' "${BRIEF_PROFILE:-$ROOT/config/profile.md}" | tr ',' '\n' | sed 's/^ *//; s/ *$//')
 
 DENY=()
 while IFS= read -r line; do

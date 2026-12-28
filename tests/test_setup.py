@@ -100,6 +100,11 @@ class SetupTest(unittest.TestCase):
         for place in (folder, "~/Documents"):
             self.assertTrue(setup.clean("Meeting notes", place)[1])
 
+    def test_meeting_notes_path_keeps_internal_spaces(self):
+        with tempfile.TemporaryDirectory(prefix="meeting  notes ") as folder:
+            self.assertEqual(setup.clean("Meeting notes", folder), (folder, ""))
+            self.assertEqual(setup.get_field("- Meeting notes: " + folder, "Meeting notes"), folder)
+
     def test_rejects_bad_values(self):
         for key, value in (("Slack user ID", "asha"), ("Email", "asha"), ("Tools", "Jira")):
             value, error = setup.clean(key, value)

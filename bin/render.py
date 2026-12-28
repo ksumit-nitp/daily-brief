@@ -42,7 +42,7 @@ def source_key(name):
 def note_text(item):
     """Name the meeting, day and time of a meeting_note, or return an empty string if it is not usable."""
     note = item.get("meeting_note")
-    if not isinstance(note, dict) or not note.get("meeting"):
+    if not isinstance(note, dict) or not all(str(note.get(key) or "").strip() for key in ("meeting", "file")):
         return ""
     try:
         day = dt.date.fromisoformat(str(note.get("date")))
@@ -53,7 +53,11 @@ def note_text(item):
 
 
 def item_key(item):
-    raw = (item.get("source_url") or note_text(item)) + "|" + (item.get("title") or "")
+    evidence = item.get("source_url") or ""
+    if not evidence and note_text(item):
+        note = item["meeting_note"]
+        evidence = "|".join(str(note.get(key) or "") for key in ("file", "date", "time"))
+    raw = evidence + "|" + (item.get("title") or "")
     return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:12]
 
 
