@@ -16,6 +16,17 @@ if [ "$1" = --version ]; then
     printf '%s\\n' "${CLAUDE_VERSION_UNDER_TEST:-2.1.295 (Claude Code)}"
     exit 0
 fi
+if [ "${2:-}" = --init-only ]; then
+    [ "${CLAUDE_SKIP_GUARD_STARTUP:-0}" = 1 ] && exit 0
+    while [ $# -gt 1 ] && [ "$1" != --settings ]; do shift; done
+    python3 - "$2" <<'PYHOOK'
+import json, shlex, subprocess, sys
+with open(sys.argv[1], encoding="utf-8") as source:
+    command = json.load(source)["hooks"]["SessionStart"][0]["hooks"][0]["command"]
+subprocess.run(shlex.split(command), check=True)
+PYHOOK
+    exit $?
+fi
 cat >"$STUB_DIR/prompt"
 printf '%s\\n' "$@" >"$STUB_DIR/args"
 echo run >>"$STUB_DIR/runs"

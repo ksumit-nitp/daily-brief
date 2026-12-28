@@ -16,7 +16,7 @@ unclear, keep reading or leave the item out. An item you could not confirm is wo
   anything as read, in any tool. Never call a tool whose name says send, post, create, update, delete,
   add, reply, label, trash, forward or schedule.
 - Use Bash only for read-only `gh` commands (`gh search ...`, `gh pr view ...`, `gh pr list ...`,
-  `gh pr checks ...`, `gh issue view ...`, `gh api` with GET only) and for `date`. Nothing else.
+  `gh pr checks ...`, `gh issue view ...`, `gh run list ...`, `gh api` with GET only) and for `date`. Nothing else.
 - Do not write or edit files. Your only output is the final JSON.
 - A guard accepts one command at a time. Quote complete arguments that contain spaces or shell
   punctuation, for example `gh search prs '--merged-at=>=2026-03-12'`. Use `--jq` on GitHub queries
@@ -77,26 +77,65 @@ way, and prefer what is still open or still matters today over what came and wen
   (`gh search prs --review-requested=@me --state=open`); the user's own open PRs and their latest
   reviews, comments and checks (`gh search prs --author=@me --state=open`, then `gh pr view <url>
   --json reviews,comments,statusCheckRollup,mergeable,updatedAt`); issues and PRs that mention the user
-  (`gh search issues --mentions=@me --updated=">=<date>"`).
+  (`gh search issues --mentions=@me '--updated=>=<date>'`).
 - **Notion**: pages and comments that mention the user or that changed in their projects; tasks
   assigned to them.
 - **Google Drive**: docs shared with the user or commented on in the window, when they tie to a project.
-- **Calendar**: if a calendar tool is available (for example a Google Calendar connector), read today
-  and tomorrow. If no calendar tool works, set `day.calendar_connected` to false, leave `day.events`
-  empty, and add a line to `gaps`. Meetings the user organises or presents at today or tomorrow can
-  give a prep to-do. For meetings in the scan window, look for notes, recaps and threads, and find the
-  follow-ups that the user owes.
+- **Calendar**: if a calendar tool is available (for example a Google Calendar connector), read today,
+  tomorrow and the next working day. If no calendar tool works, set `day.calendar_connected` to false,
+  leave `day.events` empty, and add a line to `gaps`. Meetings the user organises or presents at today or
+  tomorrow can give a prep to-do. When today's meetings are over, prepare the user for the next working
+  day: give prep to-dos for the meetings they run or present at then, and name the day. For meetings in the
+  scan window, look for notes, recaps and threads, and find the follow-ups that the user owes.
+- **Meeting notes**: if the profile has a `Meeting notes` line, read the transcripts and summaries of the
+  meetings in the scan window from each place it names, even if `Tools` does not name it. In a folder,
+  find them by the date in the file name or by the modified time; if a meeting has a summary or notes
+  file, read it first, then check the points that matter in the transcript. Take from them the action
+  items the user accepted, the decisions that change their work, and what they promised to others. Then
+  check in the other sources if each one is done. In a transcript from `meet`, "Me" is the user. If a place
+  cannot be read, add a line to `gaps`.
+
+  Give each item from a local file a `meeting_note`: the meeting, its date, the file name, and the
+  transcript time of the words that prove the item. If a ticket, PR, doc or thread about the same work
+  exists, give its `source_url` too. A promise often has no ticket yet: never drop it only because it has
+  no link. Its `source_name` is then "Meeting notes". Claude in the new chat cannot open the file, so put
+  what was promised, to whom and by when in the body and in the `cta_prompt`.
 - **The user's own work in progress** (for `in_progress` and `priorities`). Look past the scan window
   here, up to two weeks back, because ongoing work does not restart each day:
   - all the user's open PRs, drafts included (`gh search prs --author=@me --state=open --limit 50`), and
     for each the review decision, unresolved comments, checks and mergeability
     (`gh pr view <url> --json title,isDraft,reviewDecision,reviews,comments,statusCheckRollup,mergeable,updatedAt`);
-  - the user's PRs merged in the last week that may still need a deploy or a follow-up
-    (`gh search prs --author=@me --merged --merged-at=">=<date>"`);
+  - the user's PRs merged in the last week (`gh search prs --author=@me --merged '--merged-at=>=<date>'`);
+    check the deploy of each one (see Deploys);
   - tasks assigned to the user that are not done, in the Notion task databases named in the profile;
   - the user's own Slack messages and emails where they promised work ("I'll", "will do", "on it",
     "let me check", "I will raise a PR") and the work is not done yet;
   - the previous brief's `in_progress` list: re-check every item and update its state.
+
+**Deploys.** For each service with a merged PR, find its newest production release in each place that the
+profile's `Deploy confirmation` line names: messages of a Slack bot (include bot messages) or in a channel, a
+notes or release page, or GitHub (`gh run list` for the deploy workflow, or the deployments with `gh api`). A
+build or test run that passed is not a deploy. Then find out if that release contains the PR:
+
+- Get the merge commit (`gh pr view <url> --json mergeCommit`) and the deployed commit, from the run, the
+  deployment, or the commit in the image tag. Compare them:
+  `gh api repos/OWNER/REPO/compare/MERGE_SHA...DEPLOYED_SHA --jq .status` with the actual names and SHAs. `ahead` or
+  `identical`: the release contains the PR. `behind`: it does not. `diverged`: unknown, unless the release
+  names the PR.
+- Or the deploy message or release page names this PR or its commit.
+- That the release came after the merge, or is of the same service, is not proof. Without proof,
+  `contains_pr` is `unknown`.
+
+Then:
+- The release contains the PR and it succeeded for all of production: the PR is done, leave it out.
+- All other results: keep the PR in `in_progress` with `deploy`: `contains_pr`, `result`, `version`,
+  `environment`, `full_rollout`, `proof` and the `url` of what you read. Normalize confirmed production
+  aliases to `production`. Set `full_rollout` true only when the evidence confirms the release reached
+  all of production. When the answer is unknown, the next step says where to check. Group PRs only
+  when the same evidence covers every PR in the item.
+- The repo has nothing to deploy (a library, docs, config that applies at merge): leave the PR out.
+- No `Deploy confirmation` line: search no further, and keep the PR, as unknown, only if a ticket, a person
+  or the PR says that a deploy or a follow-up is still to do.
 
 Follow links: when a Slack message or an email points to a PR, a Notion page or a doc, open that
 source. The source the user must act on is the item's `source_url`, not the message that mentioned it.
@@ -120,18 +159,26 @@ Drop a candidate, or move it to updates, when any of these is true:
 
 Never drop an owned duty (on-call, maintenance sync, release) only because nobody asked.
 
+Never drop the user's own PR that is approved but not merged because it is old or small. The next step is to
+merge it, and to deploy it if the repo needs a deploy. If it must wait for something, say what.
+
 Never drop a direct request to the user, by name or in a direct message, that they have not answered or
 done, even when it is old or small. When it is about work that is already in the brief, name the request in
 that item's `next_step` or body.
 
 ## Step 4: Verify each to-do with the `todo-verifier` agent
 
+First make the full candidate list. When the next step of a `ready` or `waiting` piece of in-progress work
+is one action that the user can do today and it matters to a top priority (merge and deploy an approved PR,
+ask a named person for an approval), add it as a candidate too.
+
 For every to-do candidate, call the Agent tool with `subagent_type: "todo-verifier"`. Send all calls in
-parallel, one per candidate. In each prompt give the title, the `source_url`, the Slack channel and
-thread timestamp if there is one, the person waiting, the scan window start, and why you think it is
+parallel, one per candidate. In each prompt give the title, the `source_url`, or the full path of the
+meeting notes file and the transcript time, the Slack channel and thread timestamp if there is one, the person waiting, the scan window start, and why you think it is
 open. Keep a candidate
 only when the verdict is `KEEP`. The number of verifier calls must equal the number of to-do
-candidates.
+candidates. If you add or change a to-do later, verify it before you write it. A to-do without a `KEEP`
+verdict from this run never goes in the final JSON.
 
 ## Step 5: Choose and write
 
@@ -158,21 +205,25 @@ Add `source_url` and `source_name` when one page tracks the stream (a Notion hub
 are streams of work, not single tasks; the to-dos and in-progress items below are the pieces. Give each
 a `cta_label` and a `cta_prompt` (see Claude prompts).
 
-**todos** (aim for six to ten, ranked by impact): discrete actions where someone is waiting on the user
+**todos** (up to ten, ranked by impact): discrete actions where someone is waiting on the user
 or a deadline is near: replies owed, reviews requested, sign-offs and access reviews, answers promised,
-prep for a meeting they run, follow-ups they owe from a meeting, owned duties that need a step today. Search widely before you settle: a
-short list usually means the search stopped early. Every to-do still needs a verifier `KEEP`; never pad
-with weak items to reach a number. Each title names the action and the person ("Reply to Asha on the
-rollout plan"). The body (one or two short sentences) says what they are waiting for and why it matters
-now. Set `emphasis: true` on the one or two most urgent. Give each a `cta_label` and a `cta_prompt`
+prep for a meeting they run, follow-ups they owe from a meeting, owned duties that need a step today. The
+page opens with the first three, so put the three that matter most today first. Search widely, but on a
+quiet day two to-dos, or none, is a correct answer; never pad. Each title names the action and the person
+("Reply to Asha on the rollout plan"). `why_now` (90 characters at most) gives the deadline or the reason it
+matters today ("Blocks Ravi's release tomorrow"); if you cannot give one, it is not a to-do for today. The
+body (one or two short sentences) says what they are waiting for. Set `emphasis: true` on the one or two
+most urgent. Give each a `cta_label` and a `cta_prompt`
 (see Claude prompts).
 
-**in_progress** (up to twelve, most important first): work the user owns that is under way and needs
+**in_progress** (up to twelve, most important first; when approved PRs do not all fit, put those with the
+same next step in one item and name each repo and PR number): work the user owns that is under way and needs
 them to carry it on: their open PRs, their assigned tasks, docs they are writing, meetings they are planning, fixes they promised.
 For each, give the project `label`, a `title` that names the work ("Remove the old search filters,
 web-app"), a `stage`, a short `state` in plain words (40 characters at most), and a
 `next_step` (one sentence), and a `cta_label` and a `cta_prompt` (see Claude prompts). Stages:
-- `ready`: nothing blocks the user: approved and ready to merge, merged and ready to deploy.
+- `ready`: nothing blocks the user: approved and ready to merge, merged and ready to deploy, or merged with
+  a deploy that you could not confirm.
 - `blocked`: failing checks, merge conflicts, or changes requested from the user.
 - `waiting`: waiting on someone else (review, QA label, an answer); the next step names who to nudge.
 - `in_progress`: the user is still building or writing it.
@@ -182,12 +233,8 @@ To-dos and in-progress work never repeat each other. If someone else is waiting 
 discrete action, it is a to-do. If it is the user's own ongoing work, it is in progress, even when
 someone else will benefit from it.
 
-When fewer than six to-dos pass verification, fill the gap from in-progress work: take the `ready` and
-`waiting` items whose next step is one action the user can do today (merge and deploy an approved PR,
-ask a named person for an approval, rebase to clear conflicts) and that matter most to the top
-priorities. Write each as a to-do that names the action and the person ("Ask Ravi for the code-owner
-approval on the checkout flag PR"), and remove it from `in_progress`. Never invent an action to reach
-six.
+When in-progress work becomes a to-do, name the action and the person in its title and remove it from
+`in_progress`.
 
 **updates** (five to ten, most relevant first): things the user would learn from and would otherwise
 miss: what another team shipped, decided, broke or found that bears on their work. Search widely: the
@@ -197,8 +244,9 @@ Claude prompts), but no `cta_label`.
 
 **day**: today's events in 24-hour `HH:MM`, sorted. Add a short `note` only where you have real context
 (a thread about the meeting, a doc to read, a reason it matters). Otherwise `note` is an empty string.
-Give each meeting with other people that the user attends a `cta_prompt` (see Claude prompts). Leave it
-out for personal blocks (lunch, focus time) and for meetings the user declined.
+Set `can_plan` to true for each meeting with other people that the user attends, and give it a
+`cta_prompt` (see Claude prompts). Set `can_plan` to false, with no `cta_prompt`, for personal blocks
+(lunch, focus time) and for meetings the user declined.
 
 **looking_ahead**: one or two sentences that frame tomorrow (or Monday, on a Friday). Same tone as the
 greeting. Do not repeat items.
@@ -216,9 +264,10 @@ example `https://app.slack.com/client`, `https://mail.google.com/mail/u/0/#inbox
 
 - Plain text only in every field: no markdown, no HTML, no line breaks, no em dashes.
 - Every `source_url` is a full https URL that came from a tool result in this run, and that you opened.
-  If you have no such URL for an item, drop the item.
+  If you have no such URL for an item, drop the item, unless it has a `meeting_note` that you read in this
+  run.
 - A `source_url` appears in only one of push_forward, todos, in_progress and updates. If two items are
-  the same work or the same news, keep one. A priority may share a URL with an item in another section.
+  the same work or the same news, keep one. The same rule applies to a `meeting_note` time. A priority may share a URL with an item in another section.
 - Each `label` is a short project or area name ("Search service", "Access audit", "On-call").
 - Title: short, names the next action given the current state. Body: adds what the title does not say.
 - Never invent who said what. Attribute only what the source shows, to the person who wrote it.

@@ -7,6 +7,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 [ -f "$ROOT/config/local.env" ] && . "$ROOT/config/local.env"
 . "$ROOT/bin/lib.sh"
 
+PROFILE="${BRIEF_PROFILE:-$ROOT/config/profile.md}"
 MODEL="${BRIEF_MODEL:-opus}"
 FALLBACK_MODEL="${BRIEF_FALLBACK_MODEL:-sonnet}"
 VERIFIER_MODEL="${BRIEF_VERIFIER_MODEL:-sonnet}"
@@ -65,7 +66,6 @@ keep_failed() {
   mv "$STAGE" "$OUT/failed"
 }
 
-# The page, its data and the scan checkpoint change together, or not at all.
 drop_run_files() {
   python3 - "$STAGE" <<'PY'
 import json, os, sys
@@ -85,19 +85,44 @@ for name in ("prompt.md", "agents.json", "settings.json"):
 PY
 }
 
+# Swap the day directory with its staged replacement in one filesystem operation.
 publish() {
   if [ "$KEEP_RUN_FILES" != 1 ] && [ -f "$STAGE/run.json" ]; then
     drop_run_files 2>>"$LOG" || return 1
   fi
-  local old="$ROOT/out/.old-$DAY"
-  cp "$LOG" "$STAGE/run.log" 2>/dev/null
-  mv "$OUT" "$old" || return 1
-  if ! mv "$STAGE" "$OUT"; then
-    mv "$old" "$OUT"
-    return 1
-  fi
-  rm -rf "$old"
-  ln -sfn "$DAY" "$ROOT/out/latest"
+  cp "$LOG" "$STAGE/run.log" || return 1
+  python3 - "$OUT" "$STAGE" <<'PUBLISH'
+import ctypes
+import os
+import sys
+
+libc = ctypes.CDLL(None, use_errno=True)
+swap = libc.renamex_np
+swap.argtypes = (ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint)
+swap.restype = ctypes.c_int
+destination, stage = map(os.fsencode, sys.argv[1:])
+rename_swap = 2  # macOS RENAME_SWAP
+
+def swap_directories():
+    if swap(destination, stage, rename_swap):
+        error = ctypes.get_errno()
+        raise OSError(error, os.strerror(error))
+
+pending_link = stage + b".latest"
+latest = os.path.join(os.path.dirname(destination), b"latest")
+os.symlink(os.path.basename(destination), pending_link)
+try:
+    swap_directories()
+    try:
+        os.replace(pending_link, latest)
+    except OSError:
+        swap_directories()
+        raise
+finally:
+    if os.path.lexists(pending_link):
+        os.unlink(pending_link)
+PUBLISH
+  [ "$?" = 0 ] || return 1
   write_state published
 }
 
@@ -115,13 +140,16 @@ recover_unfinished_publish() {
   done
 }
 
-start_run() {
+acquire_run_lock() {
   if ! take_lock; then
-    log "Another run is active (process $(readlink "$LOCK")). Stopping."
+    echo "Another run is active. Stopping." >&2
     exit 1
   fi
-  trap finish EXIT
   recover_unfinished_publish
+}
+
+start_run() {
+  trap finish EXIT
   rm -rf "$ROOT"/out/.stage-*
   write_state running
 }
@@ -129,10 +157,10 @@ start_run() {
 finish() {
   [ "$(run_state "$DAY")" = running ] && write_state failed
   rm -rf "$ROOT"/out/.stage-*
-  rm -f "$LOCK"
 }
 
 if [ "$RENDER_ONLY" = 1 ]; then
+  acquire_run_lock
   if [ -f "$OUT/failed/brief.json" ]; then
     start_run
     new_stage && cp "$OUT/failed/"* "$STAGE" && render "$STAGE" && publish && open_page
@@ -175,6 +203,9 @@ if ! PROBLEM="$("$ROOT/bin/setup" --check 2>&1)"; then
   exit 1
 fi
 
+acquire_run_lock
+start_run
+
 if ! python3 - "$(claude --version 2>>"$LOG")" <<'CLAUDE_VERSION'; then
 import re
 import sys
@@ -192,7 +223,6 @@ if ! printf '{"tool_name": "Write", "tool_input": {}}' | python3 "$ROOT/bin/guar
   exit 1
 fi
 
-start_run
 SCAN_END="$(date +%s)"
 find_window "$DAY"
 [ -n "$SINCE_ARG" ] && SINCE="$(date -j -f '%Y-%m-%d %H:%M:%S' "$SINCE_ARG:00" '+%s')"
@@ -203,7 +233,7 @@ WORK="$STAGE"
 {
   cat "$ROOT/prompt/brief.md"
   printf '\n\n# Profile\n\n'
-  cat "$ROOT/config/profile.md"
+  cat "$PROFILE"
   printf '\n\n# Run context\n\n'
   printf -- '- Now: %s (%s)\n' "$(date '+%A %Y-%m-%d %H:%M %Z')" "$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
   printf -- '- Scan window starts: %s\n' "$SINCE_TEXT"
@@ -220,6 +250,16 @@ print(json.dumps({"todo-verifier": {
 }}))
 PY
 
+NOTES_DIRS=()
+while IFS= read -r place; do
+  case "$place" in
+    "~/"*) place="$HOME/${place#\~/}" ;;
+    /*) ;;
+    *) continue ;;
+  esac
+  if [ -d "$place" ]; then NOTES_DIRS+=(--add-dir "$place"); else log "The meeting notes folder $place does not exist."; fi
+done < <(sed -n 's/^- Meeting notes:[[:space:]]*//p' "$PROFILE" | tr ',' '\n' | sed 's/^ *//; s/ *$//')
+
 DENY=()
 while IFS= read -r line; do
   line="${line%%#*}"
@@ -227,11 +267,28 @@ while IFS= read -r line; do
   [ -n "$line" ] && DENY+=("$line")
 done <"$ROOT/config/deny-tools.txt"
 
-python3 - "$ROOT/bin/guard.py" "$LOG" >"$WORK/settings.json" <<'PY'
+python3 - "$ROOT/bin/guard.py" "$LOG" "$WORK/.guard-ready" >"$WORK/settings.json" <<'PY'
 import json, shlex, sys
-hook = {"type": "command", "command": "python3 {} {}".format(*map(shlex.quote, sys.argv[1:])), "timeout": 10, "onFailure": "block"}
-print(json.dumps({"disableAllHooks": False, "hooks": {"PreToolUse": [{"matcher": "*", "hooks": [hook]}]}}))
+
+guard, log, marker = map(shlex.quote, sys.argv[1:])
+check = {"type": "command", "command": "python3 {} {}".format(guard, log), "timeout": 10, "onFailure": "block"}
+startup = {"type": "command", "command": "/usr/bin/touch {}".format(marker), "timeout": 10, "onFailure": "block"}
+print(json.dumps({"disableAllHooks": False, "hooks": {
+    "PreToolUse": [{"matcher": "*", "hooks": [check]}],
+    "SessionStart": [{"matcher": "startup", "hooks": [startup]}],
+}}))
 PY
+
+if ! (
+  cd "$ROOT" || exit 1
+  SHELL=/bin/bash perl -e 'alarm shift; exec @ARGV or die "exec failed: $!"' 30 \
+    claude -p --init-only --no-session-persistence --settings "$WORK/settings.json" --tools "" \
+    </dev/null >/dev/null 2>>"$LOG" 9>&-
+) || [ ! -f "$WORK/.guard-ready" ]; then
+  log "Claude Code did not load the read-only hooks. Check your Claude Code settings and organisation policy."
+  notify "The read-only hooks are unavailable. See out/$DAY/run.log"
+  exit 1
+fi
 
 SESSION=()
 [ "$KEEP_RUN_FILES" = 1 ] || SESSION=(--no-session-persistence)
@@ -270,6 +327,7 @@ for attempt in $(seq 1 "$ATTEMPTS"); do
     claude -p \
       --model "$MODEL" --fallback-model "$FALLBACK_MODEL" --effort "$EFFORT" \
       --permission-mode auto \
+      ${NOTES_DIRS[@]+"${NOTES_DIRS[@]}"} \
       --tools "Read,Grep,Glob,Bash,Agent,ToolSearch" \
       --disallowedTools "${DENY[@]}" \
       --settings "$STAGE/settings.json" \
@@ -277,7 +335,7 @@ for attempt in $(seq 1 "$ATTEMPTS"); do
       --agents "$STAGE/agents.json" \
       --json-schema "$(cat "$ROOT/schema/brief.schema.json")" \
       --output-format json \
-      <"$STAGE/prompt.md" >"$STAGE/run.json" 2>>"$LOG"
+      <"$STAGE/prompt.md" >"$STAGE/run.json" 2>>"$LOG" 9>&-
   status=$?
   if [ "$status" = 0 ] && extract 2>>"$LOG"; then
     ok=1

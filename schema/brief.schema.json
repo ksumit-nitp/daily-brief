@@ -13,12 +13,14 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["label", "title", "body", "source_url", "source_name", "cta_label", "cta_prompt"],
+        "required": ["label", "title", "body", "source_name", "cta_label", "cta_prompt"],
+        "anyOf": [{ "required": ["source_url"] }, { "required": ["meeting_note"] }],
         "properties": {
           "label": { "type": "string" },
           "title": { "type": "string" },
           "body": { "type": "string" },
           "source_url": { "type": "string", "pattern": "^https://" },
+          "meeting_note": { "$ref": "#/definitions/meeting_note" },
           "source_name": { "type": "string" },
           "cta_label": { "type": "string", "maxLength": 28 },
           "cta_prompt": { "type": "string" }
@@ -45,7 +47,9 @@
     },
     "todos": {
       "type": "array",
-      "items": { "$ref": "#/definitions/item" }
+      "maxItems": 10,
+      "description": "Verified actions, highest impact first. The page opens with the first three.",
+      "items": { "allOf": [{ "$ref": "#/definitions/item" }, { "required": ["why_now"] }] }
     },
     "in_progress": {
       "type": "array",
@@ -53,14 +57,36 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["label", "title", "stage", "state", "next_step", "source_url", "source_name"],
+        "required": ["label", "title", "stage", "state", "next_step", "source_name"],
+        "anyOf": [{ "required": ["source_url"] }, { "required": ["meeting_note"] }],
         "properties": {
           "label": { "type": "string" },
           "title": { "type": "string" },
           "stage": { "type": "string", "enum": ["ready", "blocked", "waiting", "in_progress", "draft"] },
           "state": { "type": "string", "maxLength": 40 },
+          "deploy": {
+            "type": "object",
+            "description": "Only for a merged PR of a service that is deployed: what the newest production release shows about this PR.",
+            "additionalProperties": false,
+            "required": ["contains_pr", "result"],
+            "properties": {
+              "contains_pr": {
+                "type": "string",
+                "enum": ["yes", "no", "unknown"],
+                "description": "Whether the deployed commit or artifact includes the PR. A later release of the same service is not a yes."
+              },
+              "result": { "type": "string", "enum": ["succeeded", "paused", "failed", "unknown"] },
+              "version": { "type": "string", "description": "The deployed commit, tag or image." },
+              "environment": { "type": "string", "description": "Use production for a verified production target, including its aliases." },
+              "full_rollout": { "type": "boolean", "description": "True only with evidence that the release reached all of production." },
+              "proof": { "type": "string", "maxLength": 120, "description": "How you know that this version does or does not include the PR." },
+              "url": { "type": "string", "pattern": "^https://", "description": "The deploy message, run or release that you read." },
+              "source_name": { "type": "string" }
+            }
+          },
           "next_step": { "type": "string" },
           "source_url": { "type": "string", "pattern": "^https://" },
+          "meeting_note": { "$ref": "#/definitions/meeting_note" },
           "source_name": { "type": "string" },
           "cta_label": { "type": "string", "maxLength": 28 },
           "cta_prompt": { "type": "string" }
@@ -83,13 +109,17 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["start", "end", "title", "note"],
+            "required": ["start", "end", "title", "note", "can_plan"],
             "properties": {
               "start": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" },
               "end": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" },
               "title": { "type": "string" },
               "note": { "type": "string" },
               "url": { "type": "string", "pattern": "^https://" },
+              "can_plan": {
+                "type": "boolean",
+                "description": "True only for a meeting with other people that the user attends. False for personal blocks and declined meetings."
+              },
               "cta_prompt": {
                 "type": "string",
                 "description": "Prepares the user for this meeting. The page shows it as Plan meeting."
@@ -120,16 +150,40 @@
     }
   },
   "definitions": {
+    "meeting_note": {
+      "type": "object",
+      "description": "Evidence in a local meeting transcript or summary, for an item that may have no link.",
+      "additionalProperties": false,
+      "required": ["meeting", "date", "file"],
+      "properties": {
+        "meeting": { "type": "string" },
+        "date": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "time": {
+          "type": "string",
+          "pattern": "^[0-9]{1,2}:[0-9]{2}(:[0-9]{2})?$",
+          "description": "The transcript time of the words that prove the item. Leave it out if the notes have no times."
+        },
+        "file": { "type": "string", "description": "The file name, without its folder." }
+      }
+    },
     "item": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["label", "title", "body", "source_url", "source_name"],
+      "required": ["label", "title", "body", "source_name"],
+      "anyOf": [{ "required": ["source_url"] }, { "required": ["meeting_note"] }],
       "properties": {
         "label": { "type": "string" },
         "emphasis": { "type": "boolean" },
         "title": { "type": "string" },
+        "why_now": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 90,
+          "description": "Only for a to-do: the deadline, or the reason it matters today."
+        },
         "body": { "type": "string" },
         "source_url": { "type": "string", "pattern": "^https://" },
+        "meeting_note": { "$ref": "#/definitions/meeting_note" },
         "source_name": { "type": "string" },
         "cta_label": { "type": "string", "maxLength": 28 },
         "cta_prompt": { "type": "string" }

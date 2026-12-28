@@ -1,21 +1,35 @@
 # Run state for ask, run-brief and daily-brief. The caller sets ROOT.
-LOCK="$ROOT/out/.lock"
+RUN_LOCK="$ROOT/out/.run-lock"
 STATE_FILE="$ROOT/out/.run-state"
 MAX_LOOKBACK_DAYS="${BRIEF_MAX_LOOKBACK_DAYS:-14}"
 
 lock_is_live() {
-  local pid
-  pid="$(readlink "$LOCK" 2>/dev/null)"
-  [ -n "$pid" ] && ps -p "$pid" -o command= 2>/dev/null | grep -q run-brief
+  [ -f "$RUN_LOCK" ] || return 1
+  python3 - "$RUN_LOCK" <<'LOCK_CHECK'
+import fcntl
+import sys
+
+with open(sys.argv[1], "rb") as lock:
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        sys.exit(0)
+sys.exit(1)
+LOCK_CHECK
 }
 
-# The lock is a link to the process ID, so the lock and its owner appear in one step.
+# Keep the descriptor open in the runner. The OS releases the lock when it exits.
 take_lock() {
-  [ -d "$LOCK" ] && rmdir "$LOCK"
-  ln -s "$$" "$LOCK" 2>/dev/null && return 0
-  lock_is_live && return 1
-  rm -f "$LOCK"
-  ln -s "$$" "$LOCK" 2>/dev/null
+  exec 9>>"$RUN_LOCK" || return 1
+  python3 - <<'LOCK_TAKE'
+import fcntl
+import sys
+
+try:
+    fcntl.flock(9, fcntl.LOCK_EX | fcntl.LOCK_NB)
+except BlockingIOError:
+    sys.exit(1)
+LOCK_TAKE
 }
 
 write_state() {

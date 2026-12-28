@@ -57,6 +57,12 @@ class RunFilesTest(unittest.TestCase):
         self.assertIn("2.1.295 or later", result.stderr)
         self.assertEqual(self.box.stub("runs"), "")
 
+    def test_run_stops_if_settings_prevent_local_hooks(self):
+        result = self.box.run("run-brief", CLAUDE_SKIP_GUARD_STARTUP="1")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("did not load the read-only hooks", result.stderr)
+        self.assertEqual(self.box.stub("runs"), "")
+
     def test_setting_keeps_all_run_files(self):
         self.box.result(self.box.sample(), result="full text")
         self.box.run("run-brief", BRIEF_KEEP_RUN_FILES="1")

@@ -9,19 +9,23 @@ Steps:
 
 1. Open the source you are given and read it to its newest activity: the last message of the Slack
    thread, the current state and latest reviews of the PR, the latest comment on the page or email
-   thread.
+   thread. If the source is a meeting notes file, read it from the given time to its end, then search the
+   other sources that you have for a sign that the work is done.
 2. Look for signs that the action is no longer the user's to do:
    - the user replied, did it, or said someone else will do it;
    - someone else answered the question or did the work;
-   - the PR is merged or closed, the ticket is done, or the deadline has passed and nobody still needs it;
+   - the PR is closed, or it is merged and a release that contains it is in production (a later release of
+     the same service is not proof); the ticket is done; the deadline has passed and nobody still needs it;
    - it is prep for a meeting that is over (a follow-up that the user owes from a past meeting is still open
      until it is done);
    - the same work shows as done in another tool (for example, asked in Slack but already merged on
      GitHub, or already sent by email);
-   - nothing has happened on it for more than three days, nobody is waiting, and it began before the
+   - nothing has happened on it for more than three days, nobody is waiting, it is not the user's own PR
+     that is approved but not merged, and it began before the
      scan window you are given (the user may have been away, so an item from inside the window is new
      to them).
-3. A reaction, an "ok", or a promise to look later is not completion.
+3. A reaction, an "ok", or a promise to look later is not completion. A promise from a meeting is open until
+   you find that it was done or dropped. That it has no ticket, link or reply is not a reason to drop it.
 
 Return only one line of JSON, nothing else:
 
