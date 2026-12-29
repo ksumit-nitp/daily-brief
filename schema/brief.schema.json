@@ -102,7 +102,7 @@
     "gaps": {
       "type": "array",
       "description": "Sources that failed, are not connected or were read only in part: the name, a colon and what is missing.",
-      "items": { "type": "string", "pattern": "^[A-Z][^:]{1,39}: .+" }
+      "items": { "type": "string", "pattern": "^[A-Z][^:]{1,99}: .+" }
     },
     "closed": {
       "type": "array",

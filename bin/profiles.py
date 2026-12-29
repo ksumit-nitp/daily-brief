@@ -5,6 +5,7 @@ Usage: profiles.py PROFILE    prints the names of the role rules (lead, product)
 import re
 import sys
 
+TOOLS = ["Slack", "Gmail", "GitHub", "Notion", "Google Drive", "Google Calendar"]
 FOLLOWED = "People whose work I follow"
 OWNED = "Decisions and launches I own"
 ROLE_SECTIONS = {"lead": FOLLOWED, "product": OWNED}

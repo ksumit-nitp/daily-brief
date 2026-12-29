@@ -12,12 +12,11 @@ import shutil
 import subprocess
 import sys
 
-from profiles import FOLLOWED, HANDS_ON, KINDS, OWNED, ROLE_SECTIONS, get_field, is_none, join_sections, profile_field, roles, roles_of, \
+from profiles import FOLLOWED, HANDS_ON, KINDS, OWNED, ROLE_SECTIONS, TOOLS, get_field, is_none, join_sections, profile_field, roles, roles_of, \
     set_field, split_sections
 
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 PROFILE = os.environ.get("BRIEF_PROFILE") or os.path.join(ROOT, "config", "profile.md")
-TOOLS = ["Slack", "Gmail", "GitHub", "Notion", "Google Drive", "Google Calendar"]
 PRIVATE_FOLDERS = ["~/Documents", "~/Desktop", "~/Downloads", "~/Library/Mobile Documents"]
 INTRO = "# Profile\n\nThe agent reads this file on every run. To change it, edit it or run `daily-brief setup`.\n"
 

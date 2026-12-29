@@ -363,9 +363,14 @@ def render_coverage(brief, scan):
     if (scan.get("marks") or {}).get("failed"):
         lines.append('<p class="gap">Your Done and Snooze clicks could not be read, so a snoozed action can be missing here. '
                      'To repair this, run: daily-brief install</p>')
+    if scan.get("not_read"):
+        lines.append('<p class="gap">Your brief of {} could not be read, so an older request can be missing here.</p>'.format(
+            esc(fmt_day(dt.date.fromisoformat(scan["not_read"])))))
     for name, (start, end) in (scan.get("lost") or {}).items():
         lines.append('<p class="gap">{}: {} to {} is not in any brief. It was too old when this source worked again.</p>'.format(
             esc(name), esc(fmt_moment(start)), esc(fmt_moment(end))))
+    for name, start in (scan.get("dropped") or {}).items():
+        lines.append('<p class="gap">{}: not read since {}. Your profile does not name it any more.</p>'.format(esc(name), esc(fmt_moment(start))))
     gaps = gap_lines(brief, scan)
     if len(gaps) > GAP_COUNT:
         names = ", ".join(gap.split(":")[0] for gap in gaps)
@@ -618,8 +623,9 @@ def render_footer(brief, painting, scan, repeats, out_dir, day):
     if scan.get("finished"):
         model = " with {}".format(model_name(scan["model"])) if scan.get("model") else ""
         effort = ", {} effort,".format(scan["effort"]) if model and scan.get("effort") else ""
-        lines.append('<p class="runmeta">Made by Claude Code{} in {:.1f} min. {}.</p>'.format(
-            esc(model + effort), (scan["finished"] - scan["until"]) / 60.0, esc(window(scan))))
+        cost = ", for about ${:.2f}".format(scan["cost_usd"]) if scan.get("cost_usd") else ""
+        lines.append('<p class="runmeta">Made by Claude Code{} in {:.1f} min{}. {}.</p>'.format(
+            esc(model + effort), (scan["finished"] - scan["until"]) / 60.0, cost, esc(window(scan))))
     lines.append(render_archive(out_dir, day))
     return "<footer>{}</footer>".format("".join(lines))
 

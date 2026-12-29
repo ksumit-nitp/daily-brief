@@ -389,6 +389,13 @@ class CarryoverTest(unittest.TestCase):
         titles, _, told = self.brief(2, dict(PLAN, reopened={"on": "2026-03-16", "why": "Asha asked again on Monday"}))
         self.assertEqual((titles, told[0]["page_from"]), (["Reply to Asha on the plan"], "2026-03-16 10:00"))
 
+    def test_done_action_that_comes_back_unchecked_says_both(self):
+        self.brief(0, PLAN)
+        self.mark("rollout-plan", "done")
+        page = self.brief(7, dict(PLAN, not_checked=True), gaps=["Slack: the search failed"])[1]
+        self.assertIn("Not checked today, because its source could not be read.", page)
+        self.assertIn("On 16 Mar you marked this as done: Reply to Asha on the plan. It can be the same task.", page)
+
     def test_tick_does_not_hide_news_from_a_source_that_its_page_had_not_read(self):
         review = action("web-31", "Review Ravi's PR", "review", asked_on="2026-03-11")
         self.brief(0, review, gaps=["Slack: the search failed"])

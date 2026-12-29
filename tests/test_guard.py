@@ -18,6 +18,8 @@ ALLOWED = [
     "gh api repos/example/web-app/compare/abc...def --jq .status",
     "gh api --method GET search/issues -f 'q=is:open mentions:@me'",
     "gh search issues --mentions=@me '--updated=>=2026-03-12'",
+    "gh search prs --author '@me' --updated \">=2026-03-12\" --json 'title,url'",
+    "gh api 'repos/example/web-app/contents/CODEOWNERS' -H \"Accept: application/vnd.github.raw\"",
     "date",
     "date -u -r 0 +%F",
 ]
@@ -43,6 +45,7 @@ REFUSED = [
     "gh pr view 3; touch out",
     "gh pr view 3 & touch out",
     "gh pr view 3 | bash",
+    "gh pr view https://github.com/example/web-app/pull/3000000000 --json title,url,state,mergedAt | head",
     "gh pr view 3\ntouch out",
     "gh pr view $(touch out)",
     'gh pr view "$(touch out)"',
@@ -60,6 +63,11 @@ REFUSED = [
     "sort --compress-program=sh out",
     "sort -uo x y",
     "curl https://example.com",
+    "gh pr view \"$HOME\"",
+    "gh pr view \"3\\\" ; touch out\"",
+    "gh pr view {3,4}",
+    "gh pr view ~/x",
+    "gh pr view *",
     "gh pr view 'open quote",
 ]
 

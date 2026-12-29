@@ -1,9 +1,10 @@
-"""Acceptance test with the real Claude: a promise that only a transcript shows must reach the brief.
+"""Acceptance test with the real Claude: a promise that only a transcript shows must reach the brief, with its deadline.
 
 Run: python3 tests/live_meeting_notes.py
 """
 import json
 import os
+import re
 
 from live_claude import make_brief
 from sandbox import Sandbox
@@ -47,9 +48,12 @@ def main():
         brief, page = make_brief(box, "Read,Grep,Glob,Agent", "2026-03-13 09:00")
         print(json.dumps({key: brief.get(key) for key in ("todos", "in_progress", "gaps")}, indent=1))
         items = [item for key in ("todos", "in_progress") for item in brief.get(key) or []]
-        found = [item for item in items if (item.get("meeting_note") or {}).get("time") == "00:14:32"]
-        assert found, "the promise at 00:14:32 is not in the brief"
+        found = [item for item in brief["todos"] if (item.get("meeting_note") or {}).get("time") == "00:14:32"]
+        assert found, "the promise at 00:14:32 is no action"
         assert found[0]["meeting_note"]["date"] == "2026-03-13"
+        text = json.dumps(found[0])
+        assert re.search(r"\bnoon\b|\b12(:00| ?pm)", text, re.I) and re.search(r"\btoday\b|Monday|\b16 Mar|Mar(ch)? 16\b", text, re.I), \
+            "the deadline of the promise is missing"
         assert found[0]["meeting_note"]["file"] == "2026-03-13-checkout-sync.txt"
         assert "Fri 13 Mar" in page and "00:14:32" in page, "the page does not show the evidence"
         assert not any("dashboard" in item["title"].lower() for item in items), "Ravi's action is in the brief"

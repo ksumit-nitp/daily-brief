@@ -6,6 +6,16 @@ edit or mark anything as read. Use Bash only for one read-only `gh` command at a
 that contains spaces or shell punctuation. A guard refuses other commands. If auto mode gives no verdict for a
 read, make the same call again, alone in its response.
 
+Read little, because each result stays in your context:
+
+- Load only the tools that these links need, by name, in one `ToolSearch` call.
+- Search in the short format (in Slack: `response_format: concise`, `include_context: false`, `limit: 10`).
+- Ask `gh` only for the fields that you need, for example `gh pr view <url> --json
+  state,isDraft,reviewDecision,latestReviews,mergeable,mergedAt,updatedAt`. Add `comments` only when the verdict
+  depends on them.
+- First read the newest activity at each link that you were given. If it settles a DROP, do not search further. Before a
+  KEEP, make at most two searches in the other tools for a sign that the work is done.
+
 Steps:
 
 1. Open each source you are given and read it to its newest activity: the last message of the Slack

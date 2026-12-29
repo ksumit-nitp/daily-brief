@@ -160,9 +160,10 @@ class TodayTest(unittest.TestCase):
 
     def test_empty_list_with_a_gap_does_not_say_that_nothing_waits(self):
         self.assertIn("Nothing needs you today", today([]))
-        html = today([], gaps=["Slack search failed."])
-        self.assertNotIn("Nothing needs you today", html)
-        self.assertIn("not everything could be read", html)
+        gmail = render.render_today({}, "09:30", DAY, {"since": 1773367200, "until": 1773626400, "dropped": {"Gmail": 1773280800}})
+        for html in (today([], gaps=["Slack search failed."]), gmail):
+            self.assertNotIn("Nothing needs you today", html)
+            self.assertIn("not everything could be read", html)
 
 
 class MyWorkTest(unittest.TestCase):

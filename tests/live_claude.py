@@ -90,9 +90,9 @@ def at(day, clock):
     return int(time.mktime((2026, 3, day, hour, minute, 0, 0, 0, -1)))
 
 
-def slack(box, me, users, channels, messages):
+def slack(box, me, users, channels, messages, **more):
     """Write the data of a made-up Slack. Return the MCP settings file that LIVE_MCP takes."""
-    data = box.write("slack.json", json.dumps({"me": me, "users": users, "channels": channels, "messages": messages}))
+    data = box.write("slack.json", json.dumps(dict({"me": me, "users": users, "channels": channels, "messages": messages}, **more)))
     server = {"command": sys.executable, "args": [os.path.join(REPO, "tests", "fake_slack.py"), data]}
     return box.write("mcp.json", json.dumps({"mcpServers": {"claude_ai_Slack": server}}))
 
@@ -101,10 +101,12 @@ def make_brief(box, tools, since, **settings):
     box.command("claude", SHIM)
     env = dict(os.environ, PATH=box.stubs + ":" + os.environ["PATH"], STUB_DIR=box.stubs, FAKE_NOW=str(box.now), HOME=box.base,
                BRIEF_ATTEMPTS="1", LIVE_TOOLS=tools, LIVE_HOME=os.environ["HOME"], LIVE_CLAUDE=shutil.which("claude"), **settings)
+    started = time.time()
     done = subprocess.run([box.path("bin/run-brief"), "--no-open", "--since", since], env=env, stdin=subprocess.DEVNULL,
                           stderr=subprocess.PIPE, universal_newlines=True, timeout=900)
     if done.returncode != 0:
         raise AssertionError(done.stderr)
     folder = "out/{}/".format(box.day())
-    print("cost: ${:.2f}".format(json.loads(box.read(folder + "run.json")).get("total_cost_usd") or 0))
+    run = json.loads(box.read(folder + "run.json"))
+    print("cost: ${:.2f}, {:.1f} min, {}".format(run.get("total_cost_usd") or 0, (time.time() - started) / 60, run.get("models")))
     return json.loads(box.read(folder + "brief.json")), box.read(folder + "index.html")

@@ -84,10 +84,10 @@ All output stays on your Mac, in `out/YYYY-MM-DD/`:
 | --- | --- |
 | `index.html` | The brief |
 | `brief.json` | The data from the agent |
-| `run.json` | The time, turns, cost and refused tools of the run |
+| `run.json` | The turns, the cost (in total and for each model) and the refused tools of the run |
 | `run.log` | The log of the run |
 | `prompt.md` | The exact prompt that the agent received, if `BRIEF_KEEP_RUN_FILES` is `1` |
-| `scan.json` | The scan window and the time that the run finished, in epoch seconds, with the model and the effort. The next brief starts at `until`. `unread` has each source that is not fully read, with its first missed time |
+| `scan.json` | The scan window and the time that the run finished, in epoch seconds, with the model, the effort and the cost. The next brief starts at `until`. `unread` has each source that is not fully read, with its first missed time. `tools` and `notes` say which sources your profile named |
 | `failed/` | The files of the last run that failed, until a run is good |
 
 `out/latest` points to the newest brief. `out/.marks.json` has the actions that you marked as done or snoozed, for 90
@@ -96,8 +96,10 @@ days. `out/.marks-server.json` has the port and the token that the page uses to 
 ## Requirements
 
 - macOS, with [Claude Code](https://code.claude.com/docs/en/setup) (`claude`) signed in.
-- Each run uses your Claude plan or credit. A run on a busy day can cost more than $10. `run.json` shows the
-  cost of each run.
+- Each run uses your Claude plan or credit. A run on a busy day can cost more than $10. The end of each page
+  shows the cost of its run, and `daily-brief costs` shows the cost of each brief that you have. A run that failed, or
+  that a later run of the same day replaced, is not in that list. An attempt that the time limit stopped reports no
+  cost, so it is not in the sum.
 - The claude.ai connectors for the tools that you use: Slack, Gmail, Google Drive, Notion and Google
   Calendar. Connect them in claude.ai settings, or with `/mcp` in Claude Code.
 - `gh`, signed in to GitHub, if you use GitHub.
@@ -156,6 +158,7 @@ Run `daily-brief info` to see this list, and the state of today's brief, the wee
 | Add your team, task boards, duties, channels, deploys and things to ignore. | `daily-brief setup --more` |
 | Render today's `brief.json` again, after you change the template or after a render failed. | `daily-brief render` |
 | Find why a brief failed. Shows the newest `run.log` and `out/launchd.log`. | `daily-brief logs` |
+| Show the cost and the time of each brief, with the averages of quiet and crowded days. | `daily-brief costs` |
 | Stop the popup up to and including 24 Dec. | `daily-brief away 2026-12-24` |
 | Cancel away mode. With no argument, `daily-brief away` shows the state. | `daily-brief away off` |
 | Install the popup and the program that saves Done and Snooze, or change the time that the popup asks from. | `daily-brief install 09:30` |
@@ -183,7 +186,8 @@ Add `--no-open` to `daily-brief` or `daily-brief new` to keep the browser closed
 - **What it could not read:** the top of **Today** names a source that failed, or a list that it did not finish.
   An action from that source stays on the page, and says that it was not checked. Each next brief reads the source
   again from the first missed time, until a brief confirms that it read all of it. If that takes longer than 14 days
-  (`BRIEF_MAX_LOOKBACK_DAYS`), the page says which days are in no brief.
+  (`BRIEF_MAX_LOOKBACK_DAYS`), the page says which days are in no brief. If you do not need a channel or a board, add
+  it to the things to ignore with `daily-brief setup --more`.
 
 ## Weekends and leave
 
@@ -227,6 +231,7 @@ Copy `config/local.env.example` to `config/local.env` and change the values:
 | How an action is checked | `prompt/verifier.md` |
 | How repeats are found | `bin/tasks.py` |
 | How a source that failed is read again | `bin/unread.py` |
+| What the agent gets from the previous brief | `bin/previous.py` |
 | How Done and Snooze work | `bin/marks.py`, `bin/marks-server` |
 | What the agent knows about you | `daily-brief setup`, or edit `config/profile.md` |
 | The fields of the brief | `schema/brief.schema.json`, then `bin/render.py` |

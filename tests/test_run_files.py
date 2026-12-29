@@ -17,6 +17,26 @@ class RunFilesTest(unittest.TestCase):
         self.assertIn("bin/guard.py", hook["hooks"][0]["command"])
         self.assertEqual(hook["hooks"][0]["onFailure"], "block")
 
+    def test_unknown_cost_data_does_not_lose_the_brief(self):
+        for used in ({"claude-opus-5-6": None}, ["claude-opus-5-6"], None):
+            with self.subTest(used=used):
+                self.box.result(self.box.sample(), modelUsage=used, total_cost_usd=None)
+                self.assertEqual(self.box.run("run-brief", "--force").returncode, 0)
+
+    def test_verifier_gets_only_the_read_tools(self):
+        self.box.write("config/allow-tools.local.txt", "mcp__plugin_boards__read_board\n")
+        self.box.run("run-brief", CLAUDE_HOOK='cp "$(grep -A1 -x -e --agents "$STUB_DIR/args" | tail -1)" "$STUB_DIR/agents"')
+        verifier = json.loads(self.box.stub("agents"))["todo-verifier"]
+        for tool in ("Bash", "Read", "ToolSearch", "mcp__claude_ai_Slack__slack_read_thread", "mcp__plugin_boards__read_board"):
+            self.assertIn(tool, verifier["tools"])
+        self.assertFalse([tool for tool in verifier["tools"] if tool == "Agent" or "send" in tool or "*" in tool])
+        self.assertIs(verifier["omitClaudeMd"], True)
+
+    def test_long_run_uses_the_short_cache_and_is_not_compacted(self):
+        self.box.run("run-brief", CLAUDE_HOOK='env | grep ^CLAUDE_CODE_ >"$STUB_DIR/env"')
+        self.assertIn("CLAUDE_CODE_PROMPT_CACHE_TTL=5m", self.box.stub("env"))
+        self.assertIn("CLAUDE_CODE_AUTO_COMPACT_WINDOW=800000", self.box.stub("env"))
+
     def test_refusals_are_in_the_run_log(self):
         call = """settings="$(grep -A1 -x -e --settings "$STUB_DIR/args" | tail -1)"
             guard="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["hooks"]["PreToolUse"][0]["hooks"][0]["command"])' "$settings")"
@@ -30,15 +50,16 @@ class RunFilesTest(unittest.TestCase):
         self.assertEqual(self.box.stub("runs"), "")
 
     def test_good_run_keeps_only_what_the_page_needs(self):
-        self.box.result(self.box.sample(), result="private text", total_cost_usd=1.5, modelUsage={"claude-sonnet-5-6": {}, "claude-opus-5-6": {}},
+        self.box.result(self.box.sample(), result="private text", total_cost_usd=1.5, modelUsage={"claude-sonnet-5-6": {"costUSD": 0.5}, "claude-opus-5-6": {"costUSD": 1}},
                         permission_denials=[{"tool_name": "Write", "tool_input": {"content": "private text"}}])
         self.assertEqual(self.box.run("run-brief").returncode, 0)
         self.assertEqual([self.box.exists(self.folder + name) for name in ("prompt.md", "agents.json", "settings.json")], [False] * 3)
         run = self.box.read(self.folder + "run.json")
         self.assertNotIn("private text", run)
         self.assertEqual(json.loads(run)["denied_tools"], ["Write"])
+        self.assertEqual(json.loads(run)["models"], {"claude-sonnet-5-6": 0.5, "claude-opus-5-6": 1})
         self.assertIn("--no-session-persistence", self.box.stub("args"))
-        self.assertIn("Made by Claude Code with Opus 5.6, medium effort, in 0.0 min. Covers ", self.box.read(self.folder + "index.html"))
+        self.assertIn("Made by Claude Code with Opus 5.6, medium effort, in 0.0 min, for about $1.50. Covers ", self.box.read(self.folder + "index.html"))
         self.assertEqual(self.box.run("run-brief", "--render-only").returncode, 0)
 
     def test_footer_names_the_fallback_model_when_it_made_the_brief(self):

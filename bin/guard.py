@@ -29,6 +29,11 @@ URL = re.compile(r"https://([\w.-]+)(?=/|\Z)", re.ASCII)
 REST_PATH = re.compile(r"/?(?:repos|search|user|orgs|notifications)(?:/[A-Za-z0-9_.-]+)*(?:\?[^#\s]*)?\Z")
 
 
+# Text that the shell and shlex read as the same words: no operator, expansion, escape or comment.
+WORD = r"(?:[\w@%+=:,./-]|'[^']*'|\"[^\"$`\\!]*\")+"
+COMMAND = re.compile(r"{0}(?: +{0})*".format(WORD), re.ASCII)
+
+
 class Refused(Exception):
     pass
 
@@ -36,13 +41,9 @@ class Refused(Exception):
 def command_words(command):
     """Accept only a single command whose shell text exactly represents its arguments."""
     line = command.strip()
-    try:
-        words = shlex.split(line)
-    except ValueError:
-        raise Refused("a quote is not closed") from None
-    if not words or line != shlex.join(words):
-        raise Refused("use one command with no shell operators and single-quote each complete argument that needs it")
-    return words
+    if not COMMAND.fullmatch(line):
+        raise Refused("use one command with no shell operators, and put each argument that needs it in single quotes")
+    return shlex.split(line)
 
 
 def check_api(args):

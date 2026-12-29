@@ -3,7 +3,7 @@
 Usage: fake_slack.py DATA_JSON
 
 DATA_JSON has `me` (a user ID), `users` and `channels` ({ID: name}), and `messages` ({channel ID: [[epoch, user ID, text], ...]}).
-The ID of a direct message starts with D.
+The ID of a direct message starts with D. `down` is a list of channel IDs: to read them is an error, and the search does not find them.
 """
 import json
 import re
@@ -47,7 +47,7 @@ def search(given):
     after = max([float(given.get("after") or 0)] + [start + 86400 for start in day("after")])
     before = min([float(given.get("before") or 9e9)] + day("before"))
     found = []
-    for channel in DATA["messages"]:
+    for channel in set(DATA["messages"]) - set(DATA.get("down") or []):
         for row in rows(channel):
             to_user = channel.startswith("D") and row["user"] != DATA["me"]
             if all((after <= float(row["ts"]) <= before,
@@ -87,7 +87,11 @@ def main():
         elif method == "tools/list":
             result = {"tools": TOOLS}
         elif method == "tools/call":
-            result = {"content": [{"type": "text", "text": json.dumps(call(given["name"], given.get("arguments") or {}))}]}
+            asked = given.get("arguments") or {}
+            if asked.get("channel_id") in (DATA.get("down") or []):
+                result = {"isError": True, "content": [{"type": "text", "text": "503 service_unavailable: this channel cannot be read now."}]}
+            else:
+                result = {"content": [{"type": "text", "text": json.dumps(call(given["name"], asked))}]}
         else:
             result = {}
         print(json.dumps({"jsonrpc": "2.0", "id": message["id"], "result": result}), flush=True)

@@ -106,6 +106,7 @@ info() {
   row "Add your team, boards, duties, channels and deploys." "daily-brief setup --more"
   row "Render today's brief again after a design change." "daily-brief render"
   row "Find why a brief failed." "daily-brief logs"
+  row "Show the cost and the time of your briefs." "daily-brief costs"
   row "Stop the popup up to your last day away." "daily-brief away 2026-12-24"
   row "Start the popup again before that day." "daily-brief away off"
   row "Install the popup, or change its time." "daily-brief install 09:30"
@@ -149,6 +150,7 @@ case "${1:-}" in
   render) shift; exec "$ROOT/bin/run-brief" --render-only "$@" ;;
   open) open_latest ;;
   logs) show_logs ;;
+  costs) exec python3 "$ROOT/bin/costs.py" "$ROOT/out" ;;
   setup) shift; exec "$ROOT/bin/setup" "$@" ;;
   away) shift; exec "$ROOT/bin/away" "$@" ;;
   install) shift; exec "$ROOT/bin/install" "$@" ;;
