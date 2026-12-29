@@ -17,6 +17,7 @@ import urllib.parse
 from pathlib import Path
 
 import tasks
+import unread
 
 ROOT = Path(__file__).resolve().parent.parent
 TEMPLATE_DIR = ROOT / "template"
@@ -301,6 +302,17 @@ def window(scan):
     return "Covers {} to {}".format(fmt_moment(scan["since"]), fmt_moment(scan["until"]))
 
 
+def gap_lines(brief, scan):
+    """One line for each source that is not fully read, with the time when that is before the scan window."""
+    since = scan.get("since", 0)
+    starts = {name.lower(): (name, start) for name, start in (scan.get("unread") or {}).items()}
+    lines = []
+    for gap in filter(None, brief.get("gaps") or []):
+        _, start = starts.pop(str(unread.name_of(gap)).lower(), ("", since))
+        lines.append(compose(gap, "Not fully read since " + fmt_moment(start) if start < since else ""))
+    return lines + ["{}: not confirmed as read since {}.".format(name, fmt_moment(start)) for name, start in starts.values()]
+
+
 def render_coverage(brief, scan):
     lines = []
     if scan:
@@ -308,7 +320,10 @@ def render_coverage(brief, scan):
     if scan.get("previous_end") and scan["previous_end"] < scan["since"]:
         lines.append('<p class="gap">{} to {} is not in this brief. Your last brief ended before the scan window.</p>'.format(
             esc(fmt_moment(scan["previous_end"])), esc(fmt_moment(scan["since"]))))
-    gaps = [str(gap) for gap in brief.get("gaps") or [] if gap]
+    for name, (start, end) in (scan.get("lost") or {}).items():
+        lines.append('<p class="gap">{}: {} to {} is not in any brief. It was too old when this source worked again.</p>'.format(
+            esc(name), esc(fmt_moment(start)), esc(fmt_moment(end))))
+    gaps = gap_lines(brief, scan)
     if len(gaps) > GAP_COUNT:
         names = ", ".join(gap.split(":")[0] for gap in gaps)
         lines.append('<details class="gap"><summary><strong>Not fully checked:</strong> {}</summary>{}</details>'.format(
@@ -337,7 +352,7 @@ def render_today(brief, now, day, scan):
             inner += '<details class="over"><summary>{} more after the first {}</summary>{}</details>'.format(
                 len(items) - ACTION_COUNT, ACTION_COUNT, todo_rows(items[ACTION_COUNT:], day, show_kind=True))
         inner += '<p class="all-done" hidden>All done. The rest of the day is yours.</p>'
-    elif brief.get("gaps"):
+    elif gap_lines(brief, scan):
         inner = '<p class="empty">No action found, but some sources could not be read. They are named above.</p>'
     else:
         inner = '<p class="empty">Nothing needs you today. Enjoy the quiet.</p>'
@@ -505,7 +520,7 @@ def model_name(model):
     return " ".join([parts.group(1).capitalize(), parts.group(2).strip("-").replace("-", ".")]).strip() if parts else model
 
 
-def render_footer(brief, painting, scan, joined, repeats, out_dir, day):
+def render_footer(brief, painting, scan, repeats, out_dir, day):
     sources = [s for s in brief.get("sources") or [] if safe_url(s.get("url"))]
     chips = "".join(
         '<a class="src" href="{}" target="_blank" rel="noopener"><span class="dot" data-src="{}"></span>{}</a>'.format(
@@ -517,10 +532,6 @@ def render_footer(brief, painting, scan, joined, repeats, out_dir, day):
     if reviews:
         lines.append('<p class="read"><a href="https://github.com/pulls/review-requested" target="_blank" rel="noopener">{} PR{}</a> '
                      'for your review only on GitHub</p>'.format(reviews, "" if reviews == 1 else "s"))
-    for kept, section, item in joined:
-        blocker = " Blocked by: {}".format(item["blocker"]) if item.get("blocker") else ""
-        lines.append('<p class="repeat">Joined with {}: {} (from {}).{}</p>'.format(
-            esc(kept["title"]), esc(item["title"]), section, esc(blocker)))
     for key, places in repeats:
         lines.append('<p class="repeat">Possible repeat of {}: {}</p>'.format(
             esc(key), esc("; ".join("{} in {}".format(title, section) for section, title in places))))
@@ -548,12 +559,10 @@ def main():
     args = parser.parse_args()
 
     brief = json.loads(Path(args.brief).read_text(encoding="utf-8"))
-    sections = {name: usable(brief.get(name)) for name in tasks.SECTIONS}
-    for key, places in tasks.repeats(sections):
-        print("possible repeat of {}: {}".format(key, places), file=sys.stderr)
-    sections, joined = tasks.one_place(sections)
-    brief.update(sections)
+    brief.update({name: usable(brief.get(name)) for name in tasks.SECTIONS})
     repeats = tasks.repeats(brief)
+    for key, places in repeats:
+        print("possible repeat of {}: {}".format(key, places), file=sys.stderr)
     scan = json.loads(Path(args.scan).read_text(encoding="utf-8")) if args.scan else {}
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -579,7 +588,7 @@ def main():
         "today": render_today(brief, now.strftime("%H:%M"), day, scan),
         "work": render_in_progress(brief),
         "changed": render_updates(brief),
-        "footer": render_footer(brief, painting if has_painting else None, scan, joined, repeats, out_dir, day),
+        "footer": render_footer(brief, painting if has_painting else None, scan, repeats, out_dir, day),
         "css": (TEMPLATE_DIR / "brief.css").read_text(encoding="utf-8"),
         "js": (TEMPLATE_DIR / "brief.js").read_text(encoding="utf-8"),
     }

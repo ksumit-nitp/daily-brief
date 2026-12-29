@@ -9,8 +9,8 @@ it uses. It has three sections:
   The others are in groups: **Reply and confirm**, **Review**, **Pick up** and **Follow up**. The page shows up to 30
   actions, and more than that are behind a count. Each one says why it matters now, and how long a person waits
   ("Waiting since 5 Mar"). Next to them are your meetings. When no meeting is left today, you see those of the
-  next working day. **Expand all** opens all groups and projects. To open each page that way, set
-  `BRIEF_VIEW=expanded` (see Settings).
+  next working day. **Expand all** opens all groups and projects, and the actions after the first 30. To
+  open each page that way, set `BRIEF_VIEW=expanded` (see Settings).
 - **My work**: the work that you own and that nobody waits for today, in one group for each project, with
   its state, blocker and next step. Eight projects show, and the others are behind a count. At most three
   projects are open: those with a blocker, a stopped deploy or a change. The others are folded. A merged
@@ -21,8 +21,8 @@ it uses. It has three sections:
 The top of **Today** shows the time that the brief covers and each source that it could not read.
 
 **Each task is on the page once.** The agent joins the Slack thread, the PR and the ticket of one task into one
-item with all its links. If two sections still have the same task, the page keeps the first one and names the
-other at the end. If two different tasks name the same PR or ticket, both stay, and the end of the page says so.
+item with all its links. The page itself never removes an item. If two items still have the same task name, or two
+sections name the same PR or ticket, all of them stay, and the end of the page lists them as a possible repeat.
 
 Each item has its evidence: a link, or the meeting, its date and the transcript time. Each item also has a
 button that opens a new Claude chat with a prepared request, for example **Draft the reply with Claude**, and a
@@ -48,7 +48,7 @@ work yet.
    profile (`config/profile.md`) and the run context (time, scan window, previous brief).
 3. The agent reads your sources and joins what is the same task. A second agent (`prompt/verifier.md`) checks
    each action against its newest activity. The agent returns JSON that agrees with `schema/brief.schema.json`.
-4. `bin/tasks.py` keeps each task in one section. `bin/render.py` writes the JSON into `template/brief.html`
+4. `bin/tasks.py` finds possible repeats. `bin/render.py` writes the JSON into `template/brief.html`
    as one HTML file. It escapes all text and accepts only `https` links. It adds a public-domain painting from
    the Art Institute of Chicago.
 5. `bin/run-brief` puts the page, its data and the scan window in `out/YYYY-MM-DD/` in one step, and only
@@ -65,7 +65,7 @@ All output stays on your Mac, in `out/YYYY-MM-DD/`:
 | `run.json` | The time, turns, cost and refused tools of the run |
 | `run.log` | The log of the run |
 | `prompt.md` | The exact prompt that the agent received, if `BRIEF_KEEP_RUN_FILES` is `1` |
-| `scan.json` | The scan window and the time that the run finished, in epoch seconds, with the model and the effort. The next brief starts at `until` |
+| `scan.json` | The scan window and the time that the run finished, in epoch seconds, with the model and the effort. The next brief starts at `until`. `unread` has each source that is not fully read, with its first missed time |
 | `failed/` | The files of the last run that failed, until a run is good |
 
 `out/latest` points to the newest brief.
@@ -148,7 +148,9 @@ Add `--no-open` to `daily-brief` or `daily-brief new` to keep the browser closed
 - **Long lists:** it reads all pages, up to 500 rows of one list.
 - **Your tasks:** a task that waits for your review or decision counts, even when nothing in it changed. The
   less urgent ones are together in one action, with a link to each.
-- **What it could not read:** the top of **Today** names a source that failed, or a list that it did not finish. The next brief reads that part first.
+- **What it could not read:** the top of **Today** names a source that failed, or a list that it did not finish.
+  Each next brief reads that source again from the first missed time, until a brief confirms that it read all of
+  it. If that takes longer than 14 days (`BRIEF_MAX_LOOKBACK_DAYS`), the page says which days are in no brief.
 
 ## Weekends and leave
 
@@ -189,6 +191,7 @@ Copy `config/local.env.example` to `config/local.env` and change the values:
 | What the agent looks for, and how it chooses items | `prompt/brief.md` |
 | How an action is checked | `prompt/verifier.md` |
 | How repeats are found | `bin/tasks.py` |
+| How a source that failed is read again | `bin/unread.py` |
 | What the agent knows about you | `daily-brief setup`, or edit `config/profile.md` |
 | The fields of the brief | `schema/brief.schema.json`, then `bin/render.py` |
 | The design | `template/brief.css`, `template/brief.html`, `template/brief.js` |

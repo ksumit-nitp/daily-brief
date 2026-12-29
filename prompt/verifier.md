@@ -15,8 +15,9 @@ Steps:
 2. Look for signs that the action is no longer the user's to do:
    - the user replied, did it, or said someone else will do it;
    - someone else answered the question or did the work;
-   - the newest message is from the user and waits for an answer, so the other person must act next (KEEP it when a
-     near deadline means that the user must ask again today);
+   - the newest message about this request is from the user and waits for an answer, so the other person must act
+     next (a later message of the user about another subject does not count; KEEP it when a near deadline means that
+     the user must ask again today);
    - the ask is to another person and only copies the user (cc). A PR for review that tags the user's team is an
      ask to the user: KEEP it while the PR is open, still needs an approval and has no review from the user;
    - the person who asked withdrew it, or a later message made it unnecessary;
@@ -32,7 +33,8 @@ Steps:
      inside the window is new to them).
 3. A reaction, an "ok", or a promise to look later is not completion. A promise of the user, from a meeting
    or a message, is open until you find that it was done, handed off or withdrawn. That it has no ticket,
-   link or reply is not a reason to drop it.
+   link or reply is not a reason to drop it. A password, a token or a key that a message showed is open until it
+   was replaced or revoked: a deleted message does not close it.
 
 Return only one line of JSON, nothing else:
 

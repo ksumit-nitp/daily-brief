@@ -1,9 +1,10 @@
 import os
+import re
 import subprocess
 import time
 import unittest
 
-from sandbox import DAY, Sandbox
+from sandbox import DAY, MONDAY, Sandbox
 
 
 def stamp(epoch):
@@ -48,6 +49,57 @@ class RunStateTest(unittest.TestCase):
         self.assertEqual(self.window_start(), stamp(self.box.now - 14 * DAY))
         page = self.box.read("out/{}/index.html".format(self.box.day()))
         self.assertIn("is not in this brief", page)
+
+    def brief_of_day(self, days, *args, **fields):
+        """Make the brief of a later day. Return what the agent was told to read again, and the page."""
+        self.box.now = MONDAY + days * DAY
+        self.box.result(dict(self.box.sample(), **fields))
+        self.assertEqual(self.box.run("run-brief", "--force", *args).returncode, 0)
+        return (re.findall(r"^- Not read yet: (.+ \d\d:\d\d)", self.box.stub("prompt"), re.M),
+                self.box.read("out/{}/index.html".format(self.box.day())))
+
+    def test_failed_source_is_read_again_from_the_first_missed_time(self):
+        failed = ["Gmail: the search failed"]
+        told, page = self.brief_of_day(0, gaps=failed)
+        self.assertEqual(told, [])
+        self.assertNotIn("Not fully read since", page)
+        told, page = self.brief_of_day(1, gaps=failed)
+        self.assertEqual(told, ["Gmail, from 2026-03-13 09:00"])
+        self.assertIn("Gmail: the search failed. Not fully read since Fri 13 Mar, 9:00 AM.", page)
+        self.box.now = MONDAY + 2 * DAY
+        self.assertEqual(self.box.run("run-brief", CLAUDE_EXIT="1").returncode, 1)
+        told, page = self.brief_of_day(3, caught_up=["gmail"])
+        self.assertEqual(told, ["Gmail, from 2026-03-13 09:00"])
+        self.assertNotIn("Gmail: ", page)
+        self.assertEqual(self.brief_of_day(4)[0], [])
+
+    def test_source_stays_unread_until_a_brief_confirms_it(self):
+        self.brief_of_day(0, gaps=["Slack DMs: the search failed", "Notion: 500 of 700 rows read"])
+        told, page = self.brief_of_day(1, todos=[], gaps=["Notion: 500 of 700 rows read"], caught_up=["Notion"])
+        self.assertEqual(len(told), 2)
+        self.assertIn("Slack DMs: not confirmed as read since Fri 13 Mar, 9:00 AM.", page)
+        self.assertNotIn("Nothing needs you today", page)
+        self.assertEqual(sorted(self.brief_of_day(2)[0]), ["Notion, from 2026-03-13 09:00", "Slack DMs, from 2026-03-13 09:00"])
+
+    def test_page_names_the_days_of_a_source_that_became_too_old(self):
+        failed = ["Gmail: the search failed"]
+        self.brief_of_day(0, gaps=failed)
+        self.brief_of_day(10, gaps=failed)
+        told, page = self.brief_of_day(15, caught_up=["Gmail"])
+        self.assertEqual(told, ["Gmail, from 2026-03-17 10:00"])
+        self.assertIn("Gmail: Fri 13 Mar, 9:00 AM to Tue 17 Mar, 10:00 AM is not in any brief.", page)
+        self.assertNotIn("is not in any brief", self.brief_of_day(16)[1])
+
+    def test_since_option_also_applies_to_a_source_that_was_not_read(self):
+        self.brief_of_day(0, gaps=["Gmail: the search failed"])
+        told, page = self.brief_of_day(20, "--since", "2026-03-10 09:00", caught_up=["Gmail"])
+        self.assertEqual(told, ["Gmail, from 2026-03-10 09:00"])
+        self.assertNotIn("is not in any brief", page)
+
+    def test_source_that_the_profile_no_longer_names_is_forgotten(self):
+        self.brief_of_day(0, gaps=["Gmail: the search failed", "Slack DMs: the search failed", "Meeting notes: the folder is missing"])
+        self.box.write("config/profile.md", self.box.read("config/profile.md") + "- Tools: Slack, Google Drive\n")
+        self.assertEqual(self.brief_of_day(1)[0], ["Slack DMs, from 2026-03-13 09:00"])
 
     def test_page_shows_the_scan_window(self):
         self.box.run("run-brief", "--since", "2026-03-12 14:05")

@@ -78,7 +78,7 @@
     });
   });
 
-  var folds = Array.prototype.slice.call(document.querySelectorAll(".more, .project"));
+  var folds = Array.prototype.slice.call(document.querySelectorAll(".more, .project, .over"));
   var expand = document.querySelector(".expand");
 
   function allOpen() {

@@ -32,9 +32,12 @@ unclear, keep reading or leave the item out. An item you could not confirm is wo
 - **Previous brief**: if a path is given, read it first. Do not repeat an update it already reported
   unless something material changed. Re-check each of its to-dos and work items (an older brief also has
   `push_forward` items). Carry one forward only after you checked that it was not completed, handed off or
-  withdrawn. An item that you carry forward keeps its `task_id` and its `asked_on`. If its `gaps` name something
-  that it did not read, read that now, from the start of its window: `since` in `scan.json` in the same folder,
-  in epoch seconds. If you cannot read it now either, keep the line in `gaps`.
+  withdrawn. An item that you carry forward keeps its `task_id` and its `asked_on`. Its `gaps` say what it could
+  not read.
+- **Not read yet** (a line in the run context for each source that earlier briefs did not finish): for this
+  source, the scan window starts at the time in the line, because the user has seen nothing of it since then.
+  Give that time to the verifier too. When you have read all of it up to now, name the source in `caught_up`. If
+  you could not, add it to `gaps` again.
 
 ## Step 1: Orient
 
@@ -86,7 +89,9 @@ how many you read.
   and in a message that tags their team. The `Review channel` line of the profile names the channel and the team
   tag. Without that line, use a team tag only when its name matches the profile's `Team`.
   Open each promising thread and read it to the last message. If a message that the user sent shows a password, a
-  token or a key, a to-do is to delete that message. Name the chat and the date, and never copy the value.
+  token or a key, treat it as exposed, because others may have read it. The to-do is to replace or revoke it
+  first, as the team's incident process says, and to delete the message after that. It stays open until somebody
+  says that it was replaced, even when the message is gone. Name the chat and the date, and never copy the value.
 - **Gmail**: mail addressed to the user in the window, unread first. Skip newsletters, marketing and
   automated noise, but keep automated mail that carries a real ask (access reviews, audit requests, review
   requests, incident mails that name the user's services). A notification mail is covered when you read its
@@ -192,9 +197,10 @@ Drop a candidate, or move it to updates, when any of these is true:
 - It was resolved in another tool (asked in Slack, done in GitHub).
 - The person who asked withdrew it, or a later message made it unnecessary. Search for that message: it is
   often in a different thread from the ask.
-- The other person must act next: the newest message is from the user and waits for an answer. If the user owns
-  the work, put it in `in_progress` as `waiting` and name that person. It is a to-do only when a near deadline
-  means that the user must ask again today.
+- The other person must act next: the newest message about this request is from the user and waits for an answer.
+  A later message of the user about another subject does not count. If the user owns the work, put it in
+  `in_progress` as `waiting` and name that person. It is a to-do only when a near deadline means that the user
+  must ask again today.
 - The ask is to another person and only copies the user (cc). It can still be an update.
 - It began before the scan window and nobody has touched it for more than three days. Anything that
   began inside the window is new to the user, however many days old it is.
@@ -368,14 +374,19 @@ example `https://app.slack.com/client`, `https://mail.google.com/mail/u/0/#inbox
 footer shows the number. Leave it out when the profile has no `Review channel` line.
 
 **gaps**: at most one short line for each source that failed, that is not connected, or that gave you only a
-part of a list. Start with the name of the source and a colon ("Gmail: the search failed, so new mail is
-missing"). Say exactly what you did not read, because the next brief reads it first. The page shows these
-lines at the top. Empty if all worked.
+part of a list. Start with the name of the source (Slack, Gmail, GitHub, Notion, Google Drive, Google Calendar,
+Meeting notes, or another tool of the profile) and a colon ("Gmail: the search failed, so new mail is
+missing"). Say exactly what you did not read. The next brief reads this source again from the same time. The page
+shows these lines at the top. Empty if all worked.
 
 It is not a gap when you chose not to open something: a row, a file or a comment that shows no need for the
 user, the other rows of a large sheet, or the lower results of a search. If one of them can hide a request to
 the user, open it now and do not report it. It is also not a gap when you read the same facts in another
 source, or when a deploy is unknown: the item shows that.
+
+**caught_up**: the sources with a `Not read yet` line in the run context that you read completely, from the time in
+that line to now. Use the name in the line. A source that you leave out stays open, and the next brief reads it
+again. Leave the field out when there is no such line.
 
 ## Writing rules
 

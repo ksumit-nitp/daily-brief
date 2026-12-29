@@ -55,20 +55,20 @@ scan_end() {
   fi
 }
 
-# Sets PREV_DAY, PREV_END and SINCE for a scan that starts now.
+# Sets PREV_DAY, PREV_END, OLDEST and SINCE for a scan that starts now.
 find_window() {
-  local day oldest back=1
+  local day back=1
   PREV_DAY=""
   PREV_END=""
+  OLDEST="$(date -v-"${MAX_LOOKBACK_DAYS}"d +%s)"
   while IFS= read -r day; do
     [[ "$day" < "$1" ]] && [ -f "$ROOT/out/$day/index.html" ] && [ -f "$ROOT/out/$day/brief.json" ] || continue
     PREV_END="$(scan_end "$ROOT/out/$day" 2>/dev/null)" && [ -n "$PREV_END" ] && PREV_DAY="$day" && break
   done < <(cd "$ROOT/out" 2>/dev/null && ls -1dr 20??-??-?? 2>/dev/null)
 
   if [ -n "$PREV_DAY" ]; then
-    oldest="$(date -v-"${MAX_LOOKBACK_DAYS}"d +%s)"
     SINCE="$PREV_END"
-    [ "$SINCE" -lt "$oldest" ] && SINCE="$oldest"
+    [ "$SINCE" -lt "$OLDEST" ] && SINCE="$OLDEST"
   else
     PREV_END=""
     [ "$(date +%u)" = 1 ] && back=3

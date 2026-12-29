@@ -1,4 +1,4 @@
-"""Keep each task of a brief in one section, and find what two sections repeat."""
+"""Find what a brief repeats."""
 import re
 
 SECTIONS = {"todos": "Today", "in_progress": "My work", "updates": "What changed"}
@@ -41,45 +41,14 @@ def refs(item):
     return found
 
 
-def one_place(sections):
-    """Return the sections with each task only in the first one that has it, and the items that were joined to it.
-
-    Two items of the same section always stay, so a wrong task_id cannot hide an action.
-    """
-    owners, result, joined = {}, {}, []
-    for name, title in SECTIONS.items():
-        kept = []
-        for item in sections.get(name) or []:
-            owner = owners.get(task_id(item))
-            if owner is None:
-                kept.append(dict(item))
-                continue
-            own_link = [{"name": item.get("source_name"), "url": item["source_url"]}] if item.get("source_url") else []
-            owner["evidence"] = (owner.get("evidence") or []) + own_link + (item.get("evidence") or [])
-            if owner.get("deploy") and isinstance(item.get("deploy"), dict) and item["deploy"].get("url"):
-                owner["evidence"].append({"name": "Deploy evidence", "url": item["deploy"]["url"]})
-            for key in ("meeting_note", "deploy"):
-                if item.get(key):
-                    owner.setdefault(key, item[key])
-            dates = [str(entry["asked_on"]) for entry in (owner, item) if entry.get("asked_on")]
-            if dates:
-                owner["asked_on"] = min(dates)
-            joined.append((owner, title, item))
-        for item in kept:
-            if task_id(item):
-                owners.setdefault(task_id(item), item)
-        result[name] = kept
-    return result, joined
-
-
 def repeats(sections):
-    """List each task_id that two items have, and each PR, ticket or transcript time that two sections name: (key, [(section, title), ...])."""
-    places, found = {}, []
+    """List each task_id that two items have, and each PR, ticket or transcript time that two sections name: (keys, [(section, title), ...])."""
+    places, found = {}, {}
     for name, title in SECTIONS.items():
         for item in sections.get(name) or []:
             for key in sorted(refs(item)) + (["task " + task_id(item)] if task_id(item) else []):
                 places.setdefault(key, []).append((title, item.get("title")))
     for key, items in places.items():
         if len(items if key.startswith("task ") else {title for title, _ in items}) > 1:
-            found.append((key, items))
-    return found
+            found.setdefault(tuple(items), []).append(key)
+    return [(" and ".join(keys), list(items)) for items, keys in found.items()]

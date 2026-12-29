@@ -226,7 +226,7 @@ class WhatChangedTest(unittest.TestCase):
 
 
 def footer(brief, **scan):
-    return render.render_footer(brief, None, scan, [], [], pathlib.Path(ROOT), DAY)
+    return render.render_footer(brief, None, scan, [], pathlib.Path(ROOT), DAY)
 
 
 class FooterTest(unittest.TestCase):
