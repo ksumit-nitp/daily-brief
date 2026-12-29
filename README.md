@@ -28,7 +28,20 @@ Each item has its evidence: a link, or the meeting, its date and the transcript 
 button that opens a new Claude chat with a prepared request, for example **Draft the reply with Claude**, and a
 **Copy prompt** button. You read the request in the chat before you send it. The button of an update is
 **More info**. **Plan meeting** asks Claude to collect the context for a meeting, and shows only for meetings
-with other people that you attend. Only actions have a check box.
+with other people that you attend.
+
+**Done and Snooze.** Only actions have a check box and a **Snooze** menu. The next brief knows what you clicked:
+
+- **Done**: the action stays out, also when its title, its rank or its links change, and when a board still shows it
+  as open. It comes back for new work after the page that you marked, such as a follow-up request or a changed
+  deadline. The page then says **Open again** and why.
+- **Snooze**: the action stays out until the day that you choose, also when there is news. On that day you see it
+  again, or the end of the page says why it is closed.
+- The end of the page names what you do not see: a snoozed action until its day, a done action on the first page after
+  your click, and each action or piece of work of your last page that is not on this one, for example because it is
+  finished. **Show it in the next brief** brings it back.
+- If the brief is not sure that two actions are the same, or if a done action still comes back after a week, it shows
+  the action with a note.
 
 **The rules follow your role.** Your answers in the setup decide which rules the agent gets:
 
@@ -55,13 +68,15 @@ You can have more than one. The brief writes about the work of other people, and
    your profile (`config/profile.md`) and the run context (time, scan window, previous brief).
 3. The agent reads your sources and joins what is the same task. A second agent (`prompt/verifier.md`) checks
    each action against its newest activity. The agent returns JSON that agrees with `schema/brief.schema.json`.
-4. `bin/tasks.py` finds possible repeats. `bin/render.py` writes the JSON into `template/brief.html`
-   as one HTML file. It escapes all text and accepts only `https` links. It adds a public-domain painting from
-   the Art Institute of Chicago.
+4. `bin/marks.py` takes out the actions that you marked as done or snoozed. `bin/tasks.py` finds possible
+   repeats. `bin/render.py` writes the JSON into `template/brief.html` as one HTML file. It escapes all text and
+   accepts only `https` links. It adds a public-domain painting from the Art Institute of Chicago.
 5. `bin/run-brief` puts the page, its data and the scan window in `out/YYYY-MM-DD/` in one step, and only
    if all of them are good. A run that fails does not change the last good brief, and the next scan still
    starts where the last good scan ended. If Claude reports an error after the brief is complete, the brief is kept.
 6. The page opens in your default browser. You also get a macOS notification.
+7. When you click **Done** or **Snooze**, the page sends it to `bin/marks-server` on your Mac, which saves it in
+   `out/.marks.json`. launchd starts this program for the first click, and it stops after a quiet minute.
 
 All output stays on your Mac, in `out/YYYY-MM-DD/`:
 
@@ -75,7 +90,8 @@ All output stays on your Mac, in `out/YYYY-MM-DD/`:
 | `scan.json` | The scan window and the time that the run finished, in epoch seconds, with the model and the effort. The next brief starts at `until`. `unread` has each source that is not fully read, with its first missed time |
 | `failed/` | The files of the last run that failed, until a run is good |
 
-`out/latest` points to the newest brief.
+`out/latest` points to the newest brief. `out/.marks.json` has the actions that you marked as done or snoozed, for 90
+days. `out/.marks-server.json` has the port and the token that the page uses to save them.
 
 ## Requirements
 
@@ -96,8 +112,8 @@ All output stays on your Mac, in `out/YYYY-MM-DD/`:
    git clone https://github.com/ksumit-nitp/daily-brief.git ~/work/daily-brief
    cd ~/work/daily-brief
    ```
-2. Install the `daily-brief` command and the weekday popup. The popup does not ask before the time
-   that you give (the default is 09:30):
+2. Install the `daily-brief` command, the weekday popup, and the small program that saves **Done** and **Snooze**. The
+   popup does not ask before the time that you give (the default is 09:30):
 
    ```bash
    bin/install 09:30
@@ -124,7 +140,7 @@ All output stays on your Mac, in `out/YYYY-MM-DD/`:
    ```
 
 To get a new version, run `git pull` in the folder. If the notes of the new version ask for it, run
-`bin/install` again.
+`bin/install` again. Without a time, it keeps the time that you have.
 
 ## Which command to run
 
@@ -142,8 +158,8 @@ Run `daily-brief info` to see this list, and the state of today's brief, the wee
 | Find why a brief failed. Shows the newest `run.log` and `out/launchd.log`. | `daily-brief logs` |
 | Stop the popup up to and including 24 Dec. | `daily-brief away 2026-12-24` |
 | Cancel away mode. With no argument, `daily-brief away` shows the state. | `daily-brief away off` |
-| Install the popup, or change the time it asks from. | `daily-brief install 09:30` |
-| Remove the popup. The `daily-brief` command stays. | `daily-brief uninstall` |
+| Install the popup and the program that saves Done and Snooze, or change the time that the popup asks from. | `daily-brief install 09:30` |
+| Remove both of them. The `daily-brief` command stays. | `daily-brief uninstall` |
 | Show the commands and the state. | `daily-brief info` |
 | Render the sample data, with no agent run. | `python3 bin/render.py examples/sample-brief.json /tmp/sample` |
 
@@ -165,8 +181,9 @@ Add `--no-open` to `daily-brief` or `daily-brief new` to keep the browser closed
 - **Your tasks:** a task that waits for your review or decision counts, even when nothing in it changed. The
   less urgent ones are together in one action, with a link to each.
 - **What it could not read:** the top of **Today** names a source that failed, or a list that it did not finish.
-  Each next brief reads that source again from the first missed time, until a brief confirms that it read all of
-  it. If that takes longer than 14 days (`BRIEF_MAX_LOOKBACK_DAYS`), the page says which days are in no brief.
+  An action from that source stays on the page, and says that it was not checked. Each next brief reads the source
+  again from the first missed time, until a brief confirms that it read all of it. If that takes longer than 14 days
+  (`BRIEF_MAX_LOOKBACK_DAYS`), the page says which days are in no brief.
 
 ## Weekends and leave
 
@@ -210,6 +227,7 @@ Copy `config/local.env.example` to `config/local.env` and change the values:
 | How an action is checked | `prompt/verifier.md` |
 | How repeats are found | `bin/tasks.py` |
 | How a source that failed is read again | `bin/unread.py` |
+| How Done and Snooze work | `bin/marks.py`, `bin/marks-server` |
 | What the agent knows about you | `daily-brief setup`, or edit `config/profile.md` |
 | The fields of the brief | `schema/brief.schema.json`, then `bin/render.py` |
 | The design | `template/brief.css`, `template/brief.html`, `template/brief.js` |
@@ -248,6 +266,8 @@ made-up data. They cost money, and those with a made-up `gh` need `jq`.
 - The agent can use only these built-in tools: Read, Grep, Glob, Bash, Agent and ToolSearch. It cannot
   write files.
 - The page shows agent text only as escaped plain text, and accepts only `https` links.
+- `bin/marks-server` listens only on `127.0.0.1`, so no other computer can reach it. It accepts only a request with
+  the token of your pages, so a web site cannot use it. It can only save Done and Snooze for an action of a brief.
 - If you give a folder for your meeting notes, the agent reads the transcripts and summaries in it, and
   their text goes to Claude. To keep them out, type `-` at that question.
 - `out/` and `config/profile.md` are not in git, because they contain your work data.
@@ -267,6 +287,7 @@ made-up data. They cost money, and those with a made-up `gh` need `jq`.
 | **Today** says that a source was not checked | Read the `Guard refused` lines in `run.log`. Add a missing read tool to `config/allow-tools.local.txt`. |
 | **Today** says that a task board was not read | Run `daily-brief setup --more` and add the link of the board. |
 | You skipped today, and now you want the brief | Run `daily-brief`. |
+| A tick says that it is saved only on this page, or there is no **Snooze** menu | Run `daily-brief install`. Pages that you made before that keep their ticks only in the browser. |
 | The painting does not show | The download failed. The page shows a gradient. The next run tries again. |
 
 Paintings: Art Institute of Chicago open access, public domain (CC0). https://www.artic.edu/open-access

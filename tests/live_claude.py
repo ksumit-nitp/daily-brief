@@ -43,6 +43,47 @@ print(json.dumps(data))
 '''
 
 
+GITHUB = r'''#!/usr/bin/env python3
+import json, os, re, subprocess, sys
+
+args = sys.argv[1:]
+folder = os.environ["STUB_DIR"]
+open(os.path.join(folder, "gh.log"), "a").write(" ".join(args) + "\n")
+PULLS = json.load(open(os.path.join(folder, "pulls.json"), encoding="utf-8"))
+
+
+def answer():
+    text = " ".join(args)
+    if args[:2] == ["api", "user"]:
+        return {"login": "asha"}
+    if args[0] == "search":
+        return [row for row in PULLS if row["state"] == "OPEN" and {"login": "asha"} in row["reviewRequests"]] if "review-requested" in text else []
+    one = next((row for row in PULLS if re.search(r"{}\b".format(row["repository"]["nameWithOwner"]), text)
+                and re.search(r"(?<!\d){}(?!\d)".format(row["number"]), text)), None)
+    if one and ("/comments" in text or "/reviews" in text):
+        return []
+    return one or []
+
+
+''' + GH_OUTPUT
+
+
+def pull(repo, number, title, author, day, state="OPEN", reviewer="asha"):
+    stamp = "2026-03-{:02d}T06:00:00Z".format(day)
+    return {"number": number, "title": title, "url": "https://github.com/example/{}/pull/{}".format(repo, number), "state": state, "body": title,
+            "author": {"login": author}, "comments": [], "reviews": [], "createdAt": stamp, "updatedAt": stamp, "isDraft": False,
+            "repository": {"name": repo, "nameWithOwner": "example/" + repo}, "labels": [], "assignees": [], "reviewRequests": [{"login": reviewer}],
+            "reviewDecision": "APPROVED" if state == "MERGED" else "REVIEW_REQUIRED", "mergeable": "MERGEABLE",
+            "statusCheckRollup": [{"name": "test", "conclusion": "SUCCESS", "status": "COMPLETED"}]}
+
+
+def github(box, pulls):
+    """Install a made-up gh that knows these PRs. Its log is gh.log in the folder of the stubs."""
+    box.command("gh", GITHUB)
+    with open(os.path.join(box.stubs, "pulls.json"), "w", encoding="utf-8") as out:
+        json.dump(pulls, out)
+
+
 def at(day, clock):
     """The epoch second of a day of March 2026, the month of the made-up data."""
     hour, minute = map(int, clock.split(":"))

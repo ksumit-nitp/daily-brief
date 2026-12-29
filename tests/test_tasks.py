@@ -71,6 +71,10 @@ class RepeatsTest(unittest.TestCase):
             with self.subTest(other):
                 self.assertEqual(self.keys(todos=[item("A", "a", refs=["example/web-app#310"])], in_progress=[other]), ["example/web-app#310"])
 
+    def test_link_that_is_not_text_is_left_out(self):
+        found = [{"name": "PR", "url": url} for url in ([GH + "web-app/pull/310"], {}, 7, None, GH + "web-app/pull/311")]
+        self.assertEqual(tasks.links(item("A", "a", evidence=found)), found[-1:])
+
     def test_same_ticket_is_found_in_a_title_a_ref_and_a_tracker_link(self):
         for other in (item("Close OPS-41", "b"), item("B", "b", refs=["OPS-41"]), item("B", "b", "https://tracker.example.com/browse/OPS-41")):
             with self.subTest(other):

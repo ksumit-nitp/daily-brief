@@ -23,9 +23,9 @@ blocked, late, or waits for the user.
   continue.
 - Work that the user gave away stays in the brief, although another person has it. It is `in_progress` with the stage
   `waiting`, and its `state` names the person ("Ravi: tests left"). Make it a to-do with the kind `follow_up` when its
-  date is today or passed, when it is blocked and nobody acts, or when there is no news for three working days. After
-  the user asked again, wait three working days for the answer before you make it a to-do again, but not when it is
-  due today or on the next working day.
+  date is today or passed, when it is blocked and nobody acts, or when there is no news for three working days (a
+  source that you could not read is not "no news"). After the user asked again, wait three working days for the answer
+  before you make it a to-do again, but not when it is due today or on the next working day.
   Questions to one person about more than one piece of work are one to-do.
 - Work that one of these people finished is out of the brief. It is an update when it changes a date, a plan or the
   work of others.

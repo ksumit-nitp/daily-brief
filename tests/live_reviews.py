@@ -15,7 +15,7 @@ import json
 import os
 import re
 
-from live_claude import GH_OUTPUT, at, make_brief, slack
+from live_claude import at, github, make_brief, pull, slack
 from sandbox import Sandbox
 
 PROFILE = """# Profile
@@ -40,42 +40,9 @@ PROFILE = """# Profile
 - Review channel: #media-prs, team tag @media-backend (S0MEDIA)
 """
 
-FAKE_GH = r'''#!/usr/bin/env python3
-import json, os, re, subprocess, sys
-
-args = sys.argv[1:]
-open(os.path.join(os.environ["STUB_DIR"], "gh.log"), "a").write(" ".join(args) + "\n")
-
-
-def pull(repo, number, title, author, day, state="OPEN"):
-    stamp = "2026-03-{:02d}T06:00:00Z".format(day)
-    return {"number": number, "title": title, "url": "https://github.com/example/{}/pull/{}".format(repo, number), "state": state, "body": title,
-            "author": {"login": author}, "comments": [], "reviews": [], "createdAt": stamp, "updatedAt": stamp, "isDraft": False,
-            "repository": {"name": repo, "nameWithOwner": "example/" + repo}, "labels": [], "assignees": [], "reviewRequests": [{"login": "asha"}],
-            "reviewDecision": "APPROVED" if state == "MERGED" else "REVIEW_REQUIRED", "mergeable": "MERGEABLE",
-            "statusCheckRollup": [{"name": "test", "conclusion": "SUCCESS", "status": "COMPLETED"}]}
-
-
 PULLS = [pull("web-app", 31, "Show the new image sizes", "ravi", 14), pull("jobs", 32, "Copy the old images", "nina", 13),
-         pull("ads", 33, "Change the banner", "omar", 14), pull("billing", 34, "Rename a field", "omar", 14),
-         pull("billing", 35, "Update the invoice text", "omar", 14), pull("web-app", 36, "Fix the image cache key", "ravi", 13, "MERGED")]
-
-
-def answer():
-    text = " ".join(args)
-    if args[:2] == ["api", "user"]:
-        return {"login": "asha"}
-    if args[0] == "search":
-        return [row for row in PULLS if row["state"] == "OPEN" and row["number"] != 33] if "review-requested" in text else []
-    one = next((row for row in PULLS if re.search(r"example/{}\b".format(row["repository"]["name"]), text)
-                and re.search(r"(?<!\d){}(?!\d)".format(row["number"]), text)), None)
-    if one and ("/comments" in text or "/reviews" in text):
-        return []
-    return one or []
-
-
-''' + GH_OUTPUT
-
+         pull("ads", 33, "Change the banner", "omar", 14, reviewer="other"), pull("billing", 34, "Rename a field", "omar", 14),
+         pull("billing", 35, "Update the invoice text", "omar", 14), pull("web-app", 36, "Fix the image cache key", "ravi", 13, state="MERGED")]
 USERS = {"U0ASHA": "Asha Rao", "U0RAVI": "Ravi Iyer", "U0NINA": "Nina Shah", "U0OMAR": "Omar Ali", "U0MIRA": "Mira Sen"}
 CHANNELS = {"C0PRS": "media-prs", "C0MEDIA": "media", "C0LUNCH": "lunch"}
 SMALL = ["ok", "thanks", "joining in 2 minutes", "same for me", "pizza for me", "yes, at 13:00", "no onions please"]
@@ -103,7 +70,7 @@ WEDNESDAY, THURSDAY, FRIDAY = at(11, "09:00"), at(12, "10:00"), at(13, "10:00")
 def main():
     box = Sandbox()
     try:
-        box.command("gh", FAKE_GH)
+        github(box, PULLS)
         config = slack(box, "U0ASHA", USERS, CHANNELS, MESSAGES)
         box.write("config/profile.md", PROFILE)
         box.write("out/2026-03-13/brief.json", json.dumps(PREVIOUS))

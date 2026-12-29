@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Render a brief JSON file into a self-contained HTML page.
 
-Usage: render.py BRIEF_JSON OUT_DIR [--scan SCAN_JSON] [--day YYYY-MM-DD]
+Usage: render.py BRIEF_JSON OUT_DIR [--scan SCAN_JSON] [--day YYYY-MM-DD] [--marks-server JSON]
 """
 import argparse
 import datetime as dt
@@ -32,10 +32,11 @@ def esc(value):
 
 def safe_url(value):
     url = str(value or "").strip()
-    parts = urllib.parse.urlsplit(url)
-    if parts.scheme != "https" or not parts.netloc:
+    try:
+        parts = urllib.parse.urlsplit(url)
+    except ValueError:
         return ""
-    return url
+    return url if parts.scheme == "https" and parts.netloc else ""
 
 
 def source_key(name):
@@ -57,11 +58,8 @@ def note_text(item):
     note = item.get("meeting_note")
     if not isinstance(note, dict) or not all(str(note.get(key) or "").strip() for key in ("meeting", "file")):
         return ""
-    try:
-        day = dt.date.fromisoformat(str(note.get("date")))
-    except ValueError:
-        return ""
-    parts = [str(note["meeting"]), "{} {}".format(day.strftime("%a"), fmt_day(day)), str(note.get("time") or "")]
+    day = parse_day(note.get("date"))
+    parts = [str(note["meeting"]), "{} {}".format(day.strftime("%a"), fmt_day(day)) if day else str(note.get("date") or ""), str(note.get("time") or "")]
     return ", ".join(part for part in parts if part)
 
 
@@ -254,16 +252,58 @@ def waiting_since(item, day):
     return "Waiting since {}{}".format(fmt_day(asked), "" if asked.year == day.year else asked.strftime(" %Y"))
 
 
+def day_name(iso, today):
+    """Wed 18 Mar, with the year when it is not the year of today."""
+    named = parse_day(iso)
+    return "{} {}{}".format(named.strftime("%a"), fmt_day(named), "" if named.year == today.year else named.strftime(" %Y"))
+
+
+NOT_CHECKED = '<p class="similar">Not checked today, because its source could not be read.</p>'
+
+
+def is_put_back(item):
+    """The user wants to see this action, and the brief left it out."""
+    return bool((item.get("note") or {}).get("put_back"))
+
+
+def reason(item, day):
+    if not is_put_back(item):
+        return str(item.get("why_now") or "")
+    if item["note"]["state"] == "again":
+        return "You asked for it again"
+    until = item["note"]["until"]
+    return "You snoozed it until {}".format("today" if until == day.isoformat() else day_name(until, day))
+
+
+def mark_line(item, day):
+    again, note = item.get("reopened"), item.get("note")
+    lines = []
+    if isinstance(again, dict) and again.get("why"):
+        since = parse_day(again.get("on"))
+        lines.append('<p class="changed"><span>Open again{}</span>{}</p>'.format(", " + fmt_day(since) if since else "", esc(again["why"])))
+    marked = fmt_day(dt.date.fromtimestamp(note["at"])) if note else ""
+    if is_put_back(item):
+        lines.append('<p class="similar">The brief did not check this again. You {} on {}.{}</p>'.format(
+            "asked for it" if note["state"] == "again" else "snoozed it", marked,
+            " The earlier page said: {}.".format(esc(str(item["why_now"]).rstrip("."))) if item.get("why_now") else ""))
+        return "".join(lines)
+    lines += [NOT_CHECKED] if item.get("not_checked") else []
+    if note:
+        clicked = {"done": "marked this as done", "snoozed": "marked this to see later", "again": "asked for this again"}[note["state"]]
+        lines.append('<p class="similar">On {} you {}: {}. It can be the same task.</p>'.format(marked, clicked, esc(note["title"])))
+    return "".join(lines)
+
+
 def todo_rows(items, day, show_kind=False):
     rows = []
     for item in items:
-        reasons = [str(item.get("why_now") or ""), waiting_since(item, day)]
+        reasons = [reason(item, day), waiting_since(item, day)]
         why = "".join('<span>{}</span>'.format(esc(reason)) for reason in reasons if reason)
         rows.append(
-            '<li class="todo" data-key="{key}">'
+            '<li class="todo" data-key="{key}" data-task="{task}">'
             '<label class="check"><input type="checkbox" aria-label="Mark done"><span class="box"></span></label>'
-            '<div class="item-body">{pill}{kind}<h3>{title}</h3>{why}<p>{body}</p>{deploy}<div class="meta">{src}{cta}</div></div>'
-            "</li>".format(key=item_key(item), pill=pill(item),
+            '<div class="item-body">{pill}{kind}<h3>{title}</h3>{why}{mark}<p>{body}</p>{deploy}<div class="meta">{src}{cta}</div></div>'
+            "</li>".format(key=item_key(item), task=esc(tasks.task_id(item)), pill=pill(item), mark=mark_line(item, day),
                            kind='<span class="kind">{}</span>'.format(KINDS[item["kind"]]) if show_kind and item.get("kind") in KINDS else "",
                            title=esc(item["title"]),
                            why='<p class="why">{}</p>'.format(why) if why else "", body=esc(item.get("body")), deploy=deploy_line(item),
@@ -320,6 +360,9 @@ def render_coverage(brief, scan):
     if scan.get("previous_end") and scan["previous_end"] < scan["since"]:
         lines.append('<p class="gap">{} to {} is not in this brief. Your last brief ended before the scan window.</p>'.format(
             esc(fmt_moment(scan["previous_end"])), esc(fmt_moment(scan["since"]))))
+    if (scan.get("marks") or {}).get("failed"):
+        lines.append('<p class="gap">Your Done and Snooze clicks could not be read, so a snoozed action can be missing here. '
+                     'To repair this, run: daily-brief install</p>')
     for name, (start, end) in (scan.get("lost") or {}).items():
         lines.append('<p class="gap">{}: {} to {} is not in any brief. It was too old when this source worked again.</p>'.format(
             esc(name), esc(fmt_moment(start)), esc(fmt_moment(end))))
@@ -344,7 +387,7 @@ def action_groups(items, day):
 
 
 def render_today(brief, now, day, scan):
-    items = usable(brief.get("todos"))
+    items, coverage = usable(brief.get("todos")), render_coverage(brief, scan)
     if items:
         inner = "<h4>Do first</h4>" + todo_rows(items[:FIRST_COUNT], day, show_kind=True) + \
             action_groups(items[FIRST_COUNT:ACTION_COUNT], day)
@@ -352,14 +395,16 @@ def render_today(brief, now, day, scan):
             inner += '<details class="over"><summary>{} more after the first {}</summary>{}</details>'.format(
                 len(items) - ACTION_COUNT, ACTION_COUNT, todo_rows(items[ACTION_COUNT:], day, show_kind=True))
         inner += '<p class="all-done" hidden>All done. The rest of the day is yours.</p>'
-    elif gap_lines(brief, scan):
-        inner = '<p class="empty">No action found, but some sources could not be read. They are named above.</p>'
+    elif 'class="gap"' in coverage:
+        inner = '<p class="empty">No action found, but not everything could be read. The missing parts are named above.</p>'
+    elif (scan.get("marks") or {}).get("gone"):
+        inner = '<p class="empty">Nothing needs you today. The end of the page names what was on your last one.</p>'
     else:
         inner = '<p class="empty">Nothing needs you today. Enjoy the quiet.</p>'
     return (
         '<section class="block today-block">{coverage}<div><div class="today-head"><h2>Today</h2><button type="button" class="expand" hidden>Expand all</button></div>{meetings}</div>'
         '<div class="block-body">{inner}</div></section>'
-    ).format(coverage=render_coverage(brief, scan), meetings=render_meetings(brief, now, day), inner=inner)
+    ).format(coverage=coverage, meetings=render_meetings(brief, now, day), inner=inner)
 
 
 STAGES = {"ready": "Ready", "blocked": "Blocked", "waiting": "Waiting", "in_progress": "In progress", "draft": "Draft"}
@@ -405,6 +450,7 @@ def work_row(item):
     stage = work_stage(item)
     notes = "".join('<p class="{}"><span>{}</span>{}</p>'.format(cls, name, esc(item[key])) for key, cls, name in (
         ("changed", "changed", "Changed"), ("blocker", "blocker", "Blocked by")) if item.get(key))
+    notes += NOT_CHECKED if item.get("not_checked") else ""
     return (
         '<li class="wip"><span class="stage" data-stage="{stage}" title="{stage_name}">{state}</span>'
         '<div class="item-body"><h3>{title}</h3>{notes}{deploy}<p class="next"><span>Next</span>{next}</p>'
@@ -520,6 +566,34 @@ def model_name(model):
     return " ".join([parts.group(1).capitalize(), parts.group(2).strip("-").replace("-", ".")]).strip() if parts else model
 
 
+def mark_lines(marks, day):
+    """Name each action that is not shown because of a click of the user, and each task of the last page that is gone."""
+    def named(html, mark):
+        return '<p class="marked">{} <button class="show-again" type="button" data-task="{}" hidden>Show it in the next brief</button></p>'.format(
+            html, esc(mark["task"]))
+
+    def line(text, mark):
+        now = mark["item"]["title"]
+        return named("{}: {}.{}{}".format(text, esc(mark["title"]), "" if now == mark["title"] else " Now it is: {}.".format(esc(now)),
+                                          " {}".format(esc(mark["why"])) if mark.get("why") else ""), mark)
+
+    def done_on(mark):
+        return "Not shown, because you marked it as done on {}".format(fmt_day(dt.date.fromtimestamp(mark["at"])))
+
+    lines = [line("Snoozed until {}".format(day_name(mark["until"], day)) if mark["state"] == "snoozed" else done_on(mark), mark)
+            for mark in marks.get("hidden") or []]
+    lines += [line("You wanted to see this now, but it is closed", mark) for mark in marks.get("closed") or []]
+    done = marks.get("done") or []
+    if done:
+        lines.append('<details class="marked-done"><summary>Not shown, because you marked them as done: {}</summary>{}</details>'.format(
+            len(done), "".join(line(done_on(mark), mark) for mark in done)))
+    gone = marks.get("gone") or []
+    if gone:
+        lines.append('<details class="marked-done"><summary>On your last page, but not on this one: {}</summary>{}</details>'.format(
+            len(gone), "".join(named(esc(mark["title"]) + " " + source_chip(mark["item"]), mark) for mark in gone)))
+    return lines
+
+
 def render_footer(brief, painting, scan, repeats, out_dir, day):
     sources = [s for s in brief.get("sources") or [] if safe_url(s.get("url"))]
     chips = "".join(
@@ -532,6 +606,7 @@ def render_footer(brief, painting, scan, repeats, out_dir, day):
     if reviews:
         lines.append('<p class="read"><a href="https://github.com/pulls/review-requested" target="_blank" rel="noopener">{} PR{}</a> '
                      'for your review only on GitHub</p>'.format(reviews, "" if reviews == 1 else "s"))
+    lines += mark_lines(scan.get("marks") or {}, day)
     for key, places in repeats:
         lines.append('<p class="repeat">Possible repeat of {}: {}</p>'.format(
             esc(key), esc("; ".join("{} in {}".format(title, section) for section, title in places))))
@@ -549,6 +624,15 @@ def render_footer(brief, painting, scan, repeats, out_dir, day):
     return "<footer>{}</footer>".format("".join(lines))
 
 
+def read_server(path):
+    """The port and the token of bin/marks-server, or None: a page without them can still show the brief."""
+    try:
+        server = json.loads(Path(path).read_text(encoding="utf-8"))
+        return {"port": int(server["port"]), "token": str(server["token"])}
+    except (OSError, ValueError, TypeError, KeyError):
+        return None
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("brief")
@@ -556,6 +640,7 @@ def main():
     parser.add_argument("--scan", help="since, until, previous_end and finished, in epoch seconds")
     parser.add_argument("--day", help="YYYY-MM-DD, defaults to today")
     parser.add_argument("--expanded", action="store_true", help="open all folds when the page loads")
+    parser.add_argument("--marks-server", help="the port and the token of bin/marks-server, which saves Done and Snooze")
     args = parser.parse_args()
 
     brief = json.loads(Path(args.brief).read_text(encoding="utf-8"))
@@ -564,6 +649,9 @@ def main():
     for key, places in repeats:
         print("possible repeat of {}: {}".format(key, places), file=sys.stderr)
     scan = json.loads(Path(args.scan).read_text(encoding="utf-8")) if args.scan else {}
+    for item in brief["todos"]:
+        item["note"] = ((scan.get("marks") or {}).get("notes") or {}).get(tasks.task_id(item))
+    server = read_server(args.marks_server) if args.marks_server else None
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     day = dt.date.fromisoformat(args.day) if args.day else dt.date.today()
@@ -578,6 +666,8 @@ def main():
         "page_title": esc("The {} Brief - {}".format(weekday, day.strftime("%d %B").lstrip("0"))),
         "day_iso": esc(day.isoformat()),
         "view": "expanded" if args.expanded else "compact",
+        "marks": esc(json.dumps(server)) if server else "",
+        "connect_src": "; connect-src http://127.0.0.1:{:d}".format(server["port"]) if server else "",
         "weekday": esc(weekday),
         "date_line": esc(day.strftime("%A, %d %B %Y")),
         "time_line": esc(now.strftime("%I:%M %p").lstrip("0")),

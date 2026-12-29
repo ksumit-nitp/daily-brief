@@ -2,8 +2,6 @@
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/.." && pwd)"
-LABEL="com.$(id -un).daily-brief"
-PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 TODAY="$(date +%F)"
 AWAY_FILE="$ROOT/out/.away-until"
 ANSWER_FILE="$ROOT/out/.answer"
@@ -12,12 +10,6 @@ LATER_FILE="$ROOT/out/.ask-after"
 . "$ROOT/bin/lib.sh"
 
 if [ -t 1 ]; then BOLD=$'\033[1m' PLAIN=$'\033[0m'; else BOLD="" PLAIN=""; fi
-
-ask_from() {
-  [ -f "$PLIST" ] \
-    && [ "$(plutil -extract ProgramArguments.1 raw "$PLIST" 2>/dev/null)" = "$ROOT/bin/ask" ] \
-    && plutil -extract ProgramArguments.2 raw "$PLIST" 2>/dev/null
-}
 
 today_status() {
   local away_until="" answer="" ask_at page="" state
@@ -83,6 +75,14 @@ profile_status() {
   if problem="$("$ROOT/bin/setup" --check 2>&1)"; then echo "ready"; else echo "$problem Run: daily-brief setup"; fi
 }
 
+marks_status() {
+  if python3 "$ROOT/bin/marks-server" --check 2>/dev/null; then
+    echo "kept for the next brief"
+  else
+    echo "only on the page. Run: daily-brief install"
+  fi
+}
+
 row() { printf '  %-52s %s\n' "$1" "$2"; }
 
 info() {
@@ -93,6 +93,7 @@ info() {
   printf '  %-16s %s\n' "Today's brief" "$(today_status)"
   printf '  %-16s %s\n' "Profile" "$(profile_status)"
   printf '  %-16s %s\n' "Weekday popup" "$(job_status)"
+  printf '  %-16s %s\n' "Done and Snooze" "$(marks_status)"
   printf '  %-16s %s\n' "Away mode" "$(away_status)"
   echo
   echo "${BOLD}Which command to run${PLAIN}"
@@ -107,7 +108,7 @@ info() {
   row "Find why a brief failed." "daily-brief logs"
   row "Stop the popup up to your last day away." "daily-brief away 2026-12-24"
   row "Start the popup again before that day." "daily-brief away off"
-  row "Install the popup, or change the time it asks from." "daily-brief install 09:30"
+  row "Install the popup, or change its time." "daily-brief install 09:30"
   row "Remove the popup." "daily-brief uninstall"
   row "Show this information." "daily-brief info"
   echo

@@ -1,13 +1,13 @@
 #!/bin/bash
-# Install or update the weekday popup job and the daily-brief command.
-# Usage: install [HH:MM]   (the popup does not ask before this time; default 09:30)
+# Install or update the daily-brief command, the weekday popup, and the job that saves Done and Snooze.
+# Usage: install [HH:MM]   (the popup does not ask before this time; default: the current time, or 09:30)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-LABEL="com.$(id -un).daily-brief"
-PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
+. "$ROOT/bin/lib.sh"
 LINK="$HOME/.local/bin/daily-brief"
-AT="${1:-09:30}"
+AT="${1:-$(ask_from || true)}"
+AT="${AT:-09:30}"
 
 case "$ROOT/" in
   "$HOME/Documents/"* | "$HOME/Desktop/"* | "$HOME/Downloads/"* | "$HOME/Library/Mobile Documents/"*)
@@ -43,19 +43,31 @@ if ! "$ROOT/bin/setup" --check; then
 fi
 
 mkdir -p "$ROOT/out" "$HOME/Library/LaunchAgents"
-python3 - "$ROOT/launchd/daily-brief.plist.tmpl" "$PLIST" "$LABEL" "$ROOT" "$HOME" "$AT" <<'PY'
+load_job() {
+  python3 - "$ROOT/launchd/$1" "$2" "$3" "$ROOT" "$HOME" "$AT" "$PORT" <<'PY'
 import sys
-template, dest, label, root, home, ask_from = sys.argv[1:7]
+template, dest = sys.argv[1:3]
 text = open(template, encoding="utf-8").read()
-for key, value in (("@LABEL@", label), ("@ROOT@", root), ("@HOME@", home), ("@ASK_FROM@", ask_from)):
+for key, value in zip(("@LABEL@", "@ROOT@", "@HOME@", "@ASK_FROM@", "@PORT@"), sys.argv[3:]):
     text = text.replace(key, value)
 open(dest, "w", encoding="utf-8").write(text)
 PY
-plutil -lint "$PLIST" >/dev/null
+  plutil -lint "$2" >/dev/null
+  launchctl bootstrap "gui/$(id -u)" "$2"
+}
 
-launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
-launchctl bootstrap "gui/$(id -u)" "$PLIST"
+for label in "$LABEL" "$MARKS_LABEL"; do
+  launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
+done
+PORT="$(python3 "$ROOT/bin/marks-server" --configure)"
+load_job daily-brief.plist.tmpl "$PLIST" "$LABEL"
 echo "Installed $LABEL: on weekdays from $AT, a popup asks if you want to make the brief. Plist: $PLIST"
+load_job marks-server.plist.tmpl "$MARKS_PLIST" "$MARKS_LABEL"
+if python3 "$ROOT/bin/marks-server" --check; then
+  echo "Installed $MARKS_LABEL: Done and Snooze are kept for the next brief."
+else
+  echo "Done and Snooze are saved only on the page. To see why, run: daily-brief logs" >&2
+fi
 
 if ! grep -q '^- Meeting notes:' "$ROOT/config/profile.md"; then
   echo "To add your meeting transcripts and summaries to the brief, run: daily-brief setup"

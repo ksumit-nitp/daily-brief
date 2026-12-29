@@ -29,8 +29,8 @@ Steps:
      GitHub, or already sent by email);
    - nothing has happened on it for more than three days, nobody is waiting, it is not the user's own PR
      that is approved but not merged, it is not a promise of the user or a direct ask to them without an
-     answer, and it began before the scan window you are given (the user may have been away, so an item from
-     inside the window is new to them).
+     answer, the user did not ask to see it now (a snooze that ended), and it began before the scan window you
+     are given (the user may have been away, so an item from inside the window is new to them).
 3. Some work belongs to another person, and the user follows it or owns the launch that needs it. The prompt tells you
    so, with the date of the last news. That another person has this work, or must act next, is not a reason to drop it.
    KEEP it when it is open and it is late, blocked or without news since that date. DROP it when it is finished or
@@ -50,3 +50,7 @@ Return only one line of JSON, nothing else:
 or
 
 {"verdict": "DROP", "evidence": "<what you read>", "reason": "<done | answered | handed off | waits for someone else | withdrawn | resolved elsewhere | stale | passed>"}
+
+or, when no tool that you have can open the source, so that you cannot judge it:
+
+{"verdict": "UNREAD", "evidence": "<the source, and what failed>"}

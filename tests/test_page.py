@@ -162,7 +162,7 @@ class TodayTest(unittest.TestCase):
         self.assertIn("Nothing needs you today", today([]))
         html = today([], gaps=["Slack search failed."])
         self.assertNotIn("Nothing needs you today", html)
-        self.assertIn("some sources could not be read", html)
+        self.assertIn("not everything could be read", html)
 
 
 class MyWorkTest(unittest.TestCase):
@@ -182,6 +182,10 @@ class MyWorkTest(unittest.TestCase):
         deploy = {"contains_pr": "yes", "result": "failed", "version": "4c0a91f", "proof": "The tag is the commit", "url": "https://example.com/run"}
         self.assertIn('<details class="project" open>', projects(work(1, stage="ready", deploy=deploy)))
         self.assertNotIn('<details class="project" open>', projects(work(1, stage="ready", deploy=dict(deploy, contains_pr="unknown"))))
+
+    def test_work_that_no_tool_could_open_says_so(self):
+        self.assertIn("Not checked today, because its source could not be read.", projects(work(1, blocker="Asha is away", not_checked=True)))
+        self.assertNotIn("Not checked today", projects(work(1, blocker="Asha is away")))
 
     def test_open_project_folds_what_did_not_change(self):
         html = projects(work(1), work(2, blocker="Tests fail"), work(3))
@@ -263,6 +267,13 @@ class SchemaTest(unittest.TestCase):
         self.assertIn({"required": ["task_id", "why_now", "kind"]}, self.sections["todos"]["items"]["allOf"])
         self.assertIn({"required": ["task_id", "why_it_matters"]}, self.sections["updates"]["items"]["allOf"])
         self.assertIn("task_id", self.sections["in_progress"]["items"]["required"])
+
+    def test_page_never_drops_a_link_that_the_schema_accepts(self):
+        pattern = self.sections["in_progress"]["items"]["properties"]["source_url"]["pattern"]
+        for url, is_link in (("https://example.com", True), ("https://example.com:8443/a?b=[c]#d", True), ("https://example.com?q=1", True),
+                             ("https://", False), ("https:///a", False), ("https://[a", False), ("https://a[b/", False), ("http://example.com", False)):
+            with self.subTest(url):
+                self.assertEqual((bool(re.search(pattern, url)), bool(render.safe_url(url))), (is_link, is_link))
 
     def test_removed_sections_are_not_asked_for(self):
         self.assertFalse({"push_forward", "priorities"} & set(self.sections))

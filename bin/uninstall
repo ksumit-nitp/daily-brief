@@ -1,10 +1,12 @@
 #!/bin/bash
-# Remove the weekday launchd job. Generated briefs in out/ and the daily-brief command stay.
+# Remove the two launchd jobs. Generated briefs in out/ and the daily-brief command stay.
 set -euo pipefail
 
-LABEL="com.$(id -un).daily-brief"
-PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+. "$ROOT/bin/lib.sh"
 
-launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
-rm -f "$PLIST"
-echo "Removed $LABEL."
+for label in "$LABEL" "$MARKS_LABEL"; do
+  launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
+done
+rm -f "$PLIST" "$MARKS_PLIST"
+echo "Removed the weekday popup, and the job that saves Done and Snooze."

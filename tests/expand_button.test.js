@@ -1,53 +1,18 @@
 // Run with: node --test tests/expand_button.test.js
 const { test } = require("node:test");
 const assert = require("node:assert");
-const { spawnSync } = require("node:child_process");
-const fs = require("node:fs");
-const os = require("node:os");
-const path = require("node:path");
-const vm = require("node:vm");
+const { open, render } = require("./fake_page.js");
 
-const root = path.join(__dirname, "..");
-const script = fs.readFileSync(path.join(root, "template", "brief.js"), "utf8");
-
-function load(view, details) {
-  const folds = details.map(({ classes, open }) => ({ classes, open, addEventListener(type, handler) { this.toggled = handler; } }));
-  const button = { hidden: true, textContent: "", addEventListener(type, handler) { this.click = handler; } };
-  const hasClass = (selector) => ({ classes }) => selector.split(",").some((part) => classes.includes(part.trim().slice(1)));
-  vm.runInNewContext(script, {
-    document: {
-      body: { getAttribute: (name) => (name === "data-view" ? view : "2026-03-16") },
-      querySelectorAll: (selector) => folds.filter(hasClass(selector)),
-      querySelector: (selector) => (selector === ".expand" ? button : null),
-    },
-    navigator: {},
-    window: {},
-    localStorage: {},
-    setInterval() {},
-    Date,
-    Promise,
-  });
-  return { button, folds, state: () => folds.map((fold) => fold.open), closed: () => folds.filter((fold) => !fold.open).map((fold) => fold.classes.join(" ")) };
+function load(view, html) {
+  const page = open(html.replace(/data-view="\w+"/, `data-view="${view}"`));
+  const folds = page.querySelectorAll("details");
+  return { button: page.querySelector(".expand"), folds, state: () => folds.map((fold) => fold.open),
+    closed: () => folds.filter((fold) => !fold.open).map((fold) => fold.className) };
 }
 
-function groups(...open) {
-  return open.map((isOpen) => ({ classes: ["more"], open: isOpen }));
-}
-
-function renderedFolds(brief) {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "daily-brief-"));
-  try {
-    const source = path.join(folder, "brief.json");
-    fs.writeFileSync(source, JSON.stringify(brief));
-    const code = "import render; render.fetch_painting = lambda *a: False; render.main()";
-    const done = spawnSync("python3", ["-c", code, source, folder, "--day", "2026-03-16"],
-      { env: { ...process.env, PYTHONPATH: path.join(root, "bin") }, encoding: "utf8" });
-    assert.equal(done.status, 0, done.stderr);
-    const html = fs.readFileSync(path.join(folder, "index.html"), "utf8");
-    return [...html.matchAll(/<details class="([^"]*)"( open)?/g)].map(([, classes, open]) => ({ classes: classes.split(" "), open: Boolean(open) }));
-  } finally {
-    fs.rmSync(folder, { recursive: true });
-  }
+function groups(...isOpen) {
+  return `<body data-day="2026-03-16" data-view="compact"><button class="expand" hidden>Expand all</button>${
+    isOpen.map((state) => `<details class="more"${state ? " open" : ""}></details>`).join("")}</body>`;
 }
 
 const item = (title, extra) => ({ label: "Checkout", title, body: "Text", source_url: "https://example.com/1", source_name: "Slack", ...extra });
@@ -64,22 +29,22 @@ test("one click opens every fold, and the next click closes them", () => {
   const { button, state } = load("compact", groups(true, false, false));
   assert.equal(button.hidden, false);
   assert.equal(button.textContent, "Expand all");
-  button.click();
+  button.fire("click");
   assert.deepEqual(state(), [true, true, true]);
   assert.equal(button.textContent, "Collapse all");
-  button.click();
+  button.fire("click");
   assert.deepEqual(state(), [false, false, false]);
   assert.equal(button.textContent, "Expand all");
 });
 
 test("on a rendered page, one click opens all items, also the actions after the first 30", () => {
-  const details = renderedFolds(BUSY_DAY);
-  assert.deepEqual([...new Set(details.map(({ classes }) => classes.join(" ")))].sort(), ["gap", "more", "more group", "over", "project"]);
-  const { button, closed } = load("compact", details);
-  button.click();
+  const html = render(BUSY_DAY);
+  const { button, folds, closed } = load("compact", html);
+  assert.deepEqual([...new Set(folds.map((fold) => fold.className))].sort(), ["gap", "more", "more group", "over", "project"]);
+  button.fire("click");
   assert.deepEqual(closed(), ["gap"]);
   assert.equal(button.textContent, "Collapse all");
-  assert.deepEqual(load("expanded", details).closed(), ["gap"]);
+  assert.deepEqual(load("expanded", html).closed(), ["gap"]);
 });
 
 test("the expanded view opens every fold when the page loads", () => {
@@ -91,10 +56,10 @@ test("the expanded view opens every fold when the page loads", () => {
 test("the label follows a fold that the user closes", () => {
   const { button, folds } = load("expanded", groups(false, false));
   folds[0].open = false;
-  folds[0].toggled();
+  folds[0].fire("toggle");
   assert.equal(button.textContent, "Expand all");
 });
 
 test("a page without folds has no button", () => {
-  assert.equal(load("expanded", []).button.hidden, true);
+  assert.equal(load("expanded", groups()).button.hidden, true);
 });

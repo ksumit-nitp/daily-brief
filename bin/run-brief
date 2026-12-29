@@ -54,6 +54,7 @@ render() {
   local optional=()
   [ -f "$1/scan.json" ] && optional+=(--scan "$1/scan.json")
   [ "${BRIEF_VIEW:-compact}" = expanded ] && optional+=(--expanded)
+  [ -f "$ROOT/out/.marks-server.json" ] && optional+=(--marks-server "$ROOT/out/.marks-server.json")
   python3 "$ROOT/bin/render.py" "$1/brief.json" "$1" --day "$DAY" ${optional[@]+"${optional[@]}"} >>"$LOG" 2>&1
 }
 
@@ -243,13 +244,14 @@ WORK="$STAGE"
   printf -- '- Scan window starts: %s\n' "$SINCE_TEXT"
   if [ -n "$PREV_DAY" ]; then printf -- '- Previous brief: %s\n' "$ROOT/out/$PREV_DAY/brief.json"; else printf -- '- Previous brief: none\n'; fi
   python3 "$ROOT/bin/unread.py" "$ROOT/out/$PREV_DAY/scan.json" "$PROFILE" "$OLDEST" "$SINCE" 2>>"$LOG" || exit 1
+  python3 "$ROOT/bin/marks.py" context "$ROOT/out" "$DAY" 2>>"$LOG" || log "The Done and Snooze marks could not be read."
 } >"$WORK/prompt.md"
 
 python3 - "$ROOT/prompt/verifier.md" "$VERIFIER_MODEL" >"$WORK/agents.json" <<'PY'
 import json, sys
 prompt = open(sys.argv[1], encoding="utf-8").read()
 print(json.dumps({"todo-verifier": {
-    "description": "Checks one daily-brief to-do candidate against its newest activity and returns KEEP or DROP as JSON.",
+    "description": "Checks one daily-brief to-do candidate against its newest activity and returns KEEP, DROP or UNREAD as JSON.",
     "prompt": prompt,
     "model": sys.argv[2],
 }}))
@@ -335,6 +337,11 @@ SCAN
   [ "$?" = 0 ] && python3 "$ROOT/bin/unread.py" "$ROOT/out/$PREV_DAY/scan.json" "$PROFILE" "$OLDEST" "$SINCE" "$STAGE"
 }
 
+apply_marks() {
+  python3 "$ROOT/bin/marks.py" apply "$STAGE" "$ROOT/out" "$DAY" 2>>"$LOG" ||
+    log "The Done and Snooze marks could not be used. The page says so."
+}
+
 cd "$ROOT" || exit 1
 ok=0
 for attempt in $(seq 1 "$ATTEMPTS"); do
@@ -372,7 +379,7 @@ if [ "$ok" != 1 ]; then
   exit 1
 fi
 
-if ! write_scan 2>>"$LOG" || ! render "$STAGE"; then
+if ! write_scan 2>>"$LOG" || ! apply_marks || ! render "$STAGE"; then
   keep_failed
   log "Render failed. To try again with no agent run: daily-brief render. See $LOG"
   notify "The brief could not be rendered. See out/$DAY/run.log"
