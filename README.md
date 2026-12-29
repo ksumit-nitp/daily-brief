@@ -30,8 +30,15 @@ button that opens a new Claude chat with a prepared request, for example **Draft
 **More info**. **Plan meeting** asks Claude to collect the context for a meeting, and shows only for meetings
 with other people that you attend. Only actions have a check box.
 
-The rules fit developers best today. Managers and product managers can use it, but it has no rules for their
-work yet.
+**The rules follow your role.** Your answers in the setup decide which rules the agent gets:
+
+| Your work | What the brief adds |
+| --- | --- |
+| You build | Your PRs, checks, deploys, reviews and tasks. Everybody gets these rules. |
+| You lead people | Work that you gave to others, what blocks them, and decisions that wait for you (`prompt/lead.md`) |
+| You own a product | Launch dates, parts that are late or have no owner, and open decisions (`prompt/product.md`) |
+
+You can have more than one. The brief writes about the work of other people, and never judges a person.
 
 ## How it works
 
@@ -44,8 +51,8 @@ work yet.
    - **Skip today** makes no brief today. The next brief reads from your last brief, so it covers
      today too.
    - If you do not answer, the popup closes after 15 minutes and shows again.
-2. `bin/run-brief` starts `claude -p` in auto mode. The prompt is `prompt/brief.md`, plus your
-   profile (`config/profile.md`) and the run context (time, scan window, previous brief).
+2. `bin/run-brief` starts `claude -p` in auto mode. The prompt is `prompt/brief.md`, plus the rules for your role,
+   your profile (`config/profile.md`) and the run context (time, scan window, previous brief).
 3. The agent reads your sources and joins what is the same task. A second agent (`prompt/verifier.md`) checks
    each action against its newest activity. The agent returns JSON that agrees with `schema/brief.schema.json`.
 4. `bin/tasks.py` finds possible repeats. `bin/render.py` writes the JSON into `template/brief.html`
@@ -98,10 +105,18 @@ All output stays on your Mac, in `out/YYYY-MM-DD/`:
 
    The command goes in `~/.local/bin`. That folder must be in your `PATH`.
 3. Answer the setup questions. `bin/install` asks them if you have no profile, and starts the weekday popup
-   only after the profile is saved. They are about your name, role, team, sort of work, tools, meeting
-   notes, projects, people and duties. Questions about Slack and GitHub show only if you use them, for
-   example where to confirm a deploy. The setup finds your name, email, GitHub login and time zone, and you
-   can correct them. To change an answer later, run `daily-brief setup`. Enter keeps the current answer.
+   only after the profile is saved.
+   - One screen shows the name, email and time zone that the setup found. Press Enter, or correct them.
+   - Six questions ask for your role, sort of work, tools, top projects, people and, if you want, meeting notes.
+   - The setup asks for a Slack ID, a GitHub login or a Notion board only when you use that tool.
+   - If you say at the second question that you lead people or own a product, the setup asks one more question about
+     that. Your title gives the suggestion in `[ ]`, and your answer decides. A list of people or launches that you
+     keep there also gives you its rules, and `-` removes them.
+
+   To change an answer later, run `daily-brief setup` again. Enter keeps the current answer, and `-` clears an
+   optional one. If you write the profile by hand, put `hands-on work`, `lead people` or `own a product` in `Work`,
+   with commas around each of them. To add your team, task boards, duties, Slack channels, the place where deploys are
+   confirmed, or things to ignore, run `daily-brief setup --more`.
 4. Make a brief now, to test the setup:
 
    ```bash
@@ -121,7 +136,8 @@ Run `daily-brief info` to see this list, and the state of today's brief, the wee
 | Make a new brief now, also at the weekend. | `daily-brief new` |
 | Make a new brief that reads from 3 Dec, 09:00. You can also give `"2026-12-03 14:00"`. | `daily-brief new --since 2026-12-03` |
 | Open the newest brief, with no agent run. | `daily-brief open` |
-| Set or change your name, team, projects and tools. | `daily-brief setup` |
+| Set or change your role, tools, projects and people. | `daily-brief setup` |
+| Add your team, task boards, duties, channels, deploys and things to ignore. | `daily-brief setup --more` |
 | Render today's `brief.json` again, after you change the template or after a render failed. | `daily-brief render` |
 | Find why a brief failed. Shows the newest `run.log` and `out/launchd.log`. | `daily-brief logs` |
 | Stop the popup up to and including 24 Dec. | `daily-brief away 2026-12-24` |
@@ -142,9 +158,9 @@ Add `--no-open` to `daily-brief` or `daily-brief new` to keep the browser closed
 - **Your open PRs:** those that changed in the last two weeks. An older PR is in the brief only when it is
   approved, needs changes, or a person or a ticket names it.
 - **PRs for your review:** first those that a person sent you in a direct message or with your name, then those
-  that tag your team. Add a line `Review channel: #team-x-prs, team tag @team-x-backend` to the Slack channels in
-  your profile. Then a request that is only on GitHub is not an action: the end of the page shows how many
-  there are.
+  that tag your team. Run `daily-brief setup --more` and add this line to the Slack channels:
+  `Review channel: #team-x-prs, team tag @team-x-backend`. Then a request that is only on GitHub is not an
+  action: the end of the page shows how many there are.
 - **Long lists:** it reads all pages, up to 500 rows of one list.
 - **Your tasks:** a task that waits for your review or decision counts, even when nothing in it changed. The
   less urgent ones are together in one action, with a link to each.
@@ -189,6 +205,8 @@ Copy `config/local.env.example` to `config/local.env` and change the values:
 | To change | Edit |
 | --- | --- |
 | What the agent looks for, and how it chooses items | `prompt/brief.md` |
+| The extra rules for people who lead others, and for product managers | `prompt/lead.md`, `prompt/product.md` |
+| Which role gets these rules | `bin/profiles.py` |
 | How an action is checked | `prompt/verifier.md` |
 | How repeats are found | `bin/tasks.py` |
 | How a source that failed is read again | `bin/unread.py` |
@@ -231,7 +249,7 @@ made-up data. They cost money, and those with a made-up `gh` need `jq`.
   write files.
 - The page shows agent text only as escaped plain text, and accepts only `https` links.
 - If you give a folder for your meeting notes, the agent reads the transcripts and summaries in it, and
-  their text goes to Claude. Leave the answer empty to keep them out.
+  their text goes to Claude. To keep them out, type `-` at that question.
 - `out/` and `config/profile.md` are not in git, because they contain your work data.
 - A good run keeps the brief, and not the prompt, the full result or the Claude session. A failed run keeps
   its files in `failed/` until the next good run of that day. To keep all of them, set
@@ -247,7 +265,7 @@ made-up data. They cost money, and those with a made-up `gh` need `jq`.
 | `out/launchd.log` shows `Operation not permitted` | The folder is in `~/Documents`, `~/Desktop` or `~/Downloads`. macOS stops the job there. Move the folder, for example to `~/work`, and run `bin/install` again from the new place. |
 | **Meetings** says the calendar is not connected | Connect the Google Calendar connector in claude.ai, then run `daily-brief new`. |
 | **Today** says that a source was not checked | Read the `Guard refused` lines in `run.log`. Add a missing read tool to `config/allow-tools.local.txt`. |
-| **Today** says that a task board was not read | Add the link of the board to **Where my work is tracked** in `config/profile.md`. |
+| **Today** says that a task board was not read | Run `daily-brief setup --more` and add the link of the board. |
 | You skipped today, and now you want the brief | Run `daily-brief`. |
 | The painting does not show | The download failed. The page shows a gradient. The next run tries again. |
 

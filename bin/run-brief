@@ -232,6 +232,10 @@ new_stage
 WORK="$STAGE"
 {
   cat "$ROOT/prompt/brief.md"
+  for role in $(python3 "$ROOT/bin/profiles.py" "$PROFILE" 2>>"$LOG"); do
+    printf '\n\n'
+    cat "$ROOT/prompt/$role.md"
+  done
   printf '\n\n# Profile\n\n'
   cat "$PROFILE"
   printf '\n\n# Run context\n\n'

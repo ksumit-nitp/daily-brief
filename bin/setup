@@ -1,14 +1,19 @@
 #!/usr/bin/env python3
 """Ask who the user is and what they work on, and write config/profile.md.
 
-Usage: setup            (run it again at any time; Enter keeps the current answer)
+Usage: setup            (six questions; run it again at any time; Enter keeps the current answer)
+       setup --more     (optional answers: team, task boards, duties, channels, deploys, things to ignore)
        setup --check    (exit 1 and name the problem if the brief cannot use the profile)
 """
+import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+
+from profiles import FOLLOWED, HANDS_ON, KINDS, OWNED, ROLE_SECTIONS, get_field, is_none, join_sections, profile_field, roles, roles_of, \
+    set_field, split_sections
 
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 PROFILE = os.environ.get("BRIEF_PROFILE") or os.path.join(ROOT, "config", "profile.md")
@@ -16,31 +21,34 @@ TOOLS = ["Slack", "Gmail", "GitHub", "Notion", "Google Drive", "Google Calendar"
 PRIVATE_FOLDERS = ["~/Documents", "~/Desktop", "~/Downloads", "~/Library/Mobile Documents"]
 INTRO = "# Profile\n\nThe agent reads this file on every run. To change it, edit it or run `daily-brief setup`.\n"
 
-FIELDS = [
-    ("Name", "Your name", "", True),
-    ("Role", "Your role", "for example: Backend engineer", True),
-    ("Team", "Your team", "for example: Payments", False),
-    ("Work", "What sort of work do you do", "for example: build features, answer the team on Slack, run planning meetings", True),
-    ("Time zone", "Your time zone", "", True),
-    ("Email", "Your work email", "", False),
-    ("Tools", "Which of these do you use", ", ".join(TOOLS), True),
-    ("Meeting notes", "Where are your meeting transcripts and summaries",
-     "folders or tools, with commas between them, for example: ~/meetings, Google Drive. Empty: none", False),
-    ("Slack handle", "Your Slack handle", "for example: @asha", False),
-    ("Slack user ID", "Your Slack member ID", "Slack profile > three dots > Copy member ID. Empty: the agent finds it", False),
-    ("GitHub login", "Your GitHub login", "", False),
-    ("Deploy confirmation", "Where can the brief confirm that your work is deployed",
-     "for example: DeployBot in Slack, #checkout-deploys, release notes in Notion, GitHub Actions. Empty: none", False),
-]
+IDENTITY = [("Name", "Your name", True), ("Email", "Your work email", False), ("Time zone", "Your time zone", True)]
 
-SECTIONS = [
-    ("Top projects (most important first)", "Your top projects, most important first", "Checkout: move all traffic to the new API", True),
-    ("Where my work is tracked", "Where your work is tracked (boards, task databases)", "Team tasks: https://www.notion.so/...", False),
-    ("Owned duties", "Duties that you own", "On-call for checkout, weekdays", False),
-    ("People I work with", "People you work with, and how", "Asha: my manager", False),
-    ("Slack channels to watch", "Slack channels to watch", "#checkout-alerts", False),
-    ("Ignore", "Things that the brief must ignore", "Automated digests from tool Z", False),
-]
+PROJECTS = "Top projects (most important first)"
+BOARDS = "Where my work is tracked"
+DUTIES = "Owned duties"
+PEOPLE = "People I work with"
+CHANNELS = "Slack channels to watch"
+IGNORE = "Ignore"
+
+# heading: (question, example)
+SECTIONS = {
+    PROJECTS: ("Your top projects, most important first", "Checkout: move all traffic to the new API"),
+    BOARDS: ("Where your work is tracked (boards, task databases)", "Team tasks: https://www.notion.so/..."),
+    DUTIES: ("Duties that you own", "On-call for checkout, weekdays"),
+    PEOPLE: ("People you work with, and how", "Asha: my manager"),
+    FOLLOWED: ("Whose work do you follow, and on what", "Ravi: the search index move"),
+    OWNED: ("Which decisions and launches do you own", "New checkout: go or no-go on 20 March"),
+    CHANNELS: ("Slack channels to watch. The brief ranks reviews by the review channel and its team tag",
+               "Review channel: #checkout-prs, team tag @checkout-backend"),
+    IGNORE: ("Things that the brief must ignore", "Automated digests from tool Z"),
+}
+
+RULES = {"lead": "you lead people", "product": "you own a product"}
+WORK = {"1": HANDS_ON, "2": KINDS["lead"], "3": KINDS["product"]}
+WORK_HINT = """1  hands-on work: build, design, test, support
+  2  lead people
+  3  own a product or its launches
+  Type one or more numbers, for example: 1, 2"""
 
 
 def run(*command):
@@ -51,51 +59,64 @@ def run(*command):
     return done.stdout.decode("utf-8", "replace").strip() if done.returncode == 0 else ""
 
 
+def work_email():
+    try:
+        email = json.loads(run("claude", "auth", "status", "--json")).get("email")
+    except ValueError:
+        email = ""
+    email = email or run("git", "config", "--global", "user.email")
+    return "" if email.endswith("@users.noreply.github.com") else email
+
+
 def detect():
-    zone = os.path.realpath("/etc/localtime").partition("zoneinfo/")[2]
     return {
         "Name": run("git", "config", "--global", "user.name"),
-        "Email": run("git", "config", "--global", "user.email"),
-        "GitHub login": run("gh", "api", "user", "--jq", ".login"),
-        "Time zone": zone,
-        "Tools": ", ".join(TOOLS),
+        "Email": work_email(),
+        "Time zone": os.path.realpath("/etc/localtime").partition("zoneinfo/")[2],
         "Meeting notes": "~/meetings" if os.path.isdir(os.path.expanduser("~/meetings")) else "",
     }
 
 
-def split_sections(text):
-    """Return the text before the first '## ' heading, and a list of [heading, body]."""
-    parts = re.split(r"^## +(.+?)[ \t]*\n", text, flags=re.M)
-    return parts[0], [[parts[i], parts[i + 1]] for i in range(1, len(parts), 2)]
+def github_login():
+    return run("gh", "api", "user", "--jq", ".login")
 
 
-def join_sections(intro, sections):
-    return intro + "".join("## {}\n{}".format(heading, body) for heading, body in sections)
+class Profile:
+    """The text of the profile. Lines and sections that this program does not know stay as they are."""
 
+    def __init__(self, text):
+        self.intro, self.sections = split_sections(text) if text.strip() else (INTRO + "\n", [])
+        self.before = self.text()
 
-def field_pattern(key):
-    return re.compile(r"^- " + re.escape(key) + r":[ \t]*(.*(?:\n[ \t]+\S.*)*)", re.M)
+    def body(self, heading):
+        return next((body for name, body in self.sections if name == heading), "")
 
+    def set_body(self, heading, body):
+        for section in self.sections:
+            if section[0] == heading:
+                section[1] = body
+                return
+        if body.strip():
+            order = ["Me"] + list(SECTIONS)
+            later = [i for i, (name, _) in enumerate(self.sections) if name in order and order.index(name) > order.index(heading)]
+            self.sections.insert(later[0] if later else len(self.sections), [heading, body])
 
-def get_field(body, key):
-    match = field_pattern(key).search(body)
-    if not match:
-        return ""
-    value = match.group(1)
-    if key == "Meeting notes":
-        return re.sub(r"\n[ \t]+", " ", value).strip()
-    return " ".join(value.split())
+    def clear(self, heading):
+        self.sections = [section for section in self.sections if section[0] != heading]
+        if heading in ROLE_SECTIONS.values():
+            self.set_body(heading, "\n- none\n\n")
 
+    def field(self, key):
+        return get_field(self.body("Me"), key)
 
-def set_field(body, key, value):
-    line = "- {}: {}".format(key, value) if value else ""
-    pattern = field_pattern(key)
-    if pattern.search(body):
-        return pattern.sub(lambda _: line, body, count=1)
-    if not line:
-        return body
-    kept = body.rstrip("\n")
-    return "{}\n{}\n\n".format(kept or "", line) if kept else "\n{}\n\n".format(line)
+    def set_field(self, key, value):
+        if value != self.field(key):
+            self.set_body("Me", set_field(self.body("Me"), key, value))
+
+    def text(self):
+        ends = ["\n\n"] * (len(self.sections) - 1) + ["\n"]
+        intro = self.intro if self.intro[-1:] in ("", "\n") else self.intro + "\n\n"
+        return join_sections(intro, [(name, body.rstrip("\n") + end) for (name, body), end in zip(self.sections, ends)])
 
 
 def folder_error(place):
@@ -114,16 +135,19 @@ def clean(key, value):
     value = value.strip() if key == "Meeting notes" else " ".join(value.split())
     if not value:
         return "", ""
-    if key == "Slack user ID":
-        value = value.upper()
-        if not re.match(r"^[UW][A-Z0-9]{6,}$", value):
-            return "", "A member ID starts with U or W, for example U01ABCDEF."
-    if key == "Slack handle":
+    if key == "Slack" and not re.match(r"[UW][A-Z0-9]{6,}(?: |$)", value):
         value = "@" + value.lstrip("@")
     if key == "GitHub login":
         value = value.lstrip("@")
     if key == "Email" and not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", value):
         return "", "This is not an email address."
+    if key == "Work":
+        chosen = set(re.split(r"[\s,.&+]+|\band\b", value)) - {""}
+        if not chosen or chosen - set(WORK):
+            return "", "Type only the numbers, for example: 1, 2"
+        value = ", ".join(WORK[number] for number in sorted(chosen))
+    if key == "Task board" and not value.startswith("https://"):
+        return "", "A link starts with https://."
     if key == "Meeting notes":
         places = [place.strip() for place in value.split(",") if place.strip()]
         for place in places:
@@ -144,15 +168,16 @@ def clean(key, value):
 
 
 def ask_field(key, question, hint, required, current):
+    print("\n" + question)
     if hint:
-        print("  ({})".format(hint))
+        print("  " + hint)
     while True:
-        typed = input("{}{}: ".format(question, " [{}]".format(current) if current else "")).strip()
+        typed = input("  [{}] > ".format(current) if current else "  > ").strip()
         if not typed and (current or not required):
             return current
         if typed == "-" and not required:
             return ""
-        value, error = clean(key, typed)
+        value, error = clean(key, typed) if typed != "-" else ("", "")
         if value:
             return value
         print("  " + (error or "This answer is necessary."))
@@ -162,59 +187,133 @@ def read_items():
     items = []
     while True:
         item = " ".join(input("  > ").split())
-        if not item:
-            return items
+        if not item or (item == "-" and not items):
+            return items or [item]
         items.append(re.sub(r"^(?:[-*]|\d+\.)\s+", "", item))
 
 
-def ask_section(question, example, numbered, body):
-    print("\n{}".format(question))
+def ask_section(profile, heading, number=""):
+    question, example = SECTIONS[heading]
+    body = profile.body(heading)
+    print("\n" + number + question)
     adding = False
     if body.strip():
         print("\n".join("    " + line for line in body.strip().splitlines()))
-        choice = input("Enter keeps this, a adds to it, r replaces it: ").strip().lower()
+        choice = input("  Enter keeps this, a adds to it, r replaces it, - clears it > ").strip().lower()
+        if choice == "-":
+            profile.clear(heading)
         if choice not in ("a", "r"):
-            return body
-        adding = choice == "a"
+            return
+        adding = choice == "a" and not is_none(body)
     print("  One on each line. An empty line ends the list. For example: {}".format(example))
+    if heading in ROLE_SECTIONS.values():
+        print("  Type - if this is not part of your work.")
     items = read_items()
-    if not items:
-        return body
+    if items == ["-"]:
+        profile.clear(heading)
+    if items in ([""], ["-"]):
+        return
     first = len(re.findall(r"^\d+\.", body, re.M)) + 1 if adding else 1
-    lines = ["{} {}".format("{}.".format(first + i) if numbered else "-", item) for i, item in enumerate(items)]
+    lines = ["{} {}".format("{}.".format(first + i) if heading == PROJECTS else "-", item) for i, item in enumerate(items)]
     before = body.rstrip("\n") if adding else ""
-    return before + "\n" + "\n".join(lines) + "\n\n"
+    profile.set_body(heading, before + "\n" + "\n".join(lines) + "\n\n")
+
+
+def confirm_identity(profile, found, is_new):
+    """Show what the program found on one screen. Ask one by one only for what is missing or wrong."""
+    values = {}
+    for key, question, required in IDENTITY:
+        values[key] = profile.field(key)
+        if not values[key] and (is_new or required):
+            values[key] = found.get(key, "") or ask_field(key, question, "", required, "")
+    print("\nIs this you?")
+    for key, value in values.items():
+        print("  {:<10} {}".format(key, value or "none"))
+    if input("  Enter if this is right, e to correct it > ").strip():
+        for key, question, required in IDENTITY:
+            values[key] = ask_field(key, question, "", required, values[key])
+    for key, value in values.items():
+        profile.set_field(key, value)
+
+
+def ask_role_and_work(profile):
+    """Suggest the kind of work that a new title says, unless the profile already has it."""
+    before = profile.field("Role")
+    role = ask_field("Role", "1 of 6. Your role", "For example: Backend engineer, Engineering manager, Product manager", True, before)
+    profile.set_field("Role", role)
+    work = profile.field("Work")
+    if role != before:
+        missing = [KINDS[name] for name in roles_of(role, "") if name not in roles_of("", work)]
+        work = ", ".join(filter(None, [work] + missing))
+    profile.set_field("Work", ask_field("Work", "2 of 6. What sort of work do you do", WORK_HINT, True, work))
+
+
+def ask_accounts(profile, tools_before):
+    """Ask only for the details that the chosen tools need."""
+    tools = profile.field("Tools")
+    if "Slack" in tools:
+        current = profile.field("Slack user ID") or profile.field("Slack handle")
+        answer = ask_field("Slack", "Slack: your member ID or handle",
+                           "Slack profile > three dots > Copy member ID. With no answer, the agent finds you by your name and email.", False, current)
+        if answer != current:
+            is_handle = answer.startswith("@")
+            profile.set_field("Slack user ID", "" if is_handle else answer)
+            if is_handle or not answer:
+                profile.set_field("Slack handle", answer)
+    if "GitHub" in tools:
+        login, saved = github_login(), profile.field("GitHub login")
+        if login and login.lower() == (saved or login).split()[0].lower():
+            print("\nGitHub: gh is signed in as {}.".format(login))
+            if "GitHub" not in tools_before:
+                profile.set_field("GitHub login", saved or login)
+        else:
+            hint = "gh is signed in as {}. The brief reads GitHub with that account.".format(login) if login else \
+                "gh is not signed in. The brief needs it: run gh auth login."
+            profile.set_field("GitHub login", ask_field("GitHub login", "GitHub: your login", hint, False, saved))
+    if "Notion" in tools and not profile.body(BOARDS).strip():
+        link = ask_field("Task board", "Notion: the link of the board with your tasks", "Empty: none.", False, "")
+        if link:
+            profile.set_body(BOARDS, "\n- Notion task board: {}\n\n".format(link))
 
 
 def interview(text, found):
-    intro, sections = split_sections(text) if text.strip() else (INTRO + "\n", [])
-    bodies = {heading: body for heading, body in sections}
-    me = bodies.get("Me", "")
-    tools = ""
-    for key, question, hint, required in FIELDS:
-        needs = "Slack" if key.startswith("Slack") else "GitHub" if key in ("GitHub login", "Deploy confirmation") else ""
-        if needs not in tools:
-            continue
-        saved = get_field(me, key)
-        answer = ask_field(key, question, hint, required, saved or found.get(key, ""))
-        if answer != saved:
-            me = set_field(me, key, answer)
-        if key == "Tools":
-            tools = answer
-    bodies["Me"] = me
-    for heading, question, example, numbered in SECTIONS:
-        if heading == "Slack channels to watch" and "Slack" not in tools:
-            continue
-        body = ask_section(question, example, numbered, bodies.get(heading, ""))
-        if body.strip():
-            bodies[heading] = body
-    old = [heading for heading, _ in sections]
-    new = [heading for heading in ["Me"] + [s[0] for s in SECTIONS] if heading in bodies and heading not in old]
-    ordered = old + new
-    for heading in ordered[:-1]:
-        bodies[heading] = bodies[heading].rstrip("\n") + "\n\n"
-    bodies[ordered[-1]] = bodies[ordered[-1]].rstrip("\n") + "\n"
-    return join_sections(intro, [(heading, bodies[heading]) for heading in ordered])
+    profile, is_new = Profile(text), not text.strip()
+    fit_before = roles_of(profile.field("Role"), profile.field("Work"))
+    confirm_identity(profile, found, is_new)
+    ask_role_and_work(profile)
+    tools_before = profile.field("Tools")
+    profile.set_field("Tools", ask_field(
+        "Tools", "3 of 6. Which of these do you use", ", ".join(TOOLS), True, tools_before or ", ".join(TOOLS)))
+    ask_accounts(profile, tools_before)
+    ask_section(profile, PROJECTS, "4 of 6. ")
+    ask_section(profile, PEOPLE, "5 of 6. ")
+    fit = roles_of(profile.field("Role"), profile.field("Work"))
+    for role, heading in ROLE_SECTIONS.items():
+        is_new_role = role in fit and role not in fit_before
+        if is_new_role and is_none(profile.body(heading)):
+            profile.sections = [section for section in profile.sections if section[0] != heading]
+        if role in fit or (profile.body(heading).strip() and not is_none(profile.body(heading))):
+            ask_section(profile, heading, "For your role. ")
+    profile.set_field("Meeting notes", ask_field(
+        "Meeting notes", "6 of 6. Where are your meeting transcripts and summaries",
+        "Folders or tools, with commas between them, for example: ~/meetings, Google Drive. This answer is optional.", False,
+        profile.field("Meeting notes") or (found.get("Meeting notes", "") if is_new else "")))
+    return profile
+
+
+def more_questions(text):
+    profile = Profile(text)
+    tools = profile.field("Tools") or ", ".join(TOOLS)
+    profile.set_field("Team", ask_field("Team", "Your team", "For example: Payments", False, profile.field("Team")))
+    if "GitHub" in tools:
+        profile.set_field("Deploy confirmation", ask_field(
+            "Deploy confirmation", "Where can the brief confirm that your work is deployed",
+            "For example: DeployBot in Slack, #checkout-deploys, release notes in Notion, GitHub Actions. This answer is optional.", False,
+            profile.field("Deploy confirmation")))
+    asked = [BOARDS, DUTIES, FOLLOWED, OWNED] + ([CHANNELS] if "Slack" in tools else []) + [IGNORE]
+    for heading in asked:
+        ask_section(profile, heading)
+    return profile
 
 
 def save(path, text):
@@ -226,13 +325,17 @@ def save(path, text):
     os.replace(temporary, path)
 
 
+def rules_line(text):
+    return "Extra rules for your role: {}.".format(" and ".join(RULES[role] for role in roles(text)) or "none")
+
+
 def profile_error(text):
     if not text.strip():
         return "There is no profile."
     for key in ("Name", "Role"):
-        if not get_field(text, key):
+        if not profile_field(text, key):
             return "The profile has no {}.".format(key)
-    if get_field(text, "Name") == "Your Name":
+    if profile_field(text, "Name") == "Your Name":
         return "The profile is still the example."
     return ""
 
@@ -242,16 +345,24 @@ def main():
     if os.path.exists(PROFILE):
         with open(PROFILE, encoding="utf-8") as source:
             text = source.read()
-    if sys.argv[1:] == ["--check"]:
+    options = sys.argv[1:]
+    if options == ["--check"]:
         error = profile_error(text)
         if error:
             print(error, file=sys.stderr)
         return 1 if error else 0
-    print("Set up your daily brief. Enter keeps the value in [ ]. Type - to clear an optional answer.")
-    print("The answers stay in {}, which is not in git.\n".format(PROFILE))
+    if options not in ([], ["--more"]):
+        print("usage: setup [--more | --check]", file=sys.stderr)
+        return 2
+    if options and profile_error(text):
+        print("{} Run: daily-brief setup".format(profile_error(text)), file=sys.stderr)
+        return 1
+    print("Enter keeps the answer in [ ]. Type - to clear an optional answer.")
+    print("The answers stay in {}, which is not in git.".format(PROFILE))
     try:
-        result = interview(text, detect())
-        if result == text:
+        profile = more_questions(text) if options else interview(text, detect())
+        result = profile.text()
+        if text and result == profile.before:
             print("\nNo changes.")
             return 0
         print("\n" + result)
@@ -263,6 +374,10 @@ def main():
         return 1
     save(PROFILE, result)
     print("Saved {}.".format(PROFILE))
+    print(rules_line(result))
+    if not options:
+        print("Optional: daily-brief setup --more asks for your team, task boards, duties, channels, deploys and things to ignore, "
+              "and also whose work you follow and which launches you own.")
     return 0
 
 

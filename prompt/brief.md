@@ -401,6 +401,7 @@ again. Leave the field out when there is no such line.
 - Title: short, names the next action given the current state. Body: adds what the title does not say.
 - Never invent who said what. Attribute only what the source shows, to the person who wrote it.
 - Use first names. Never show Slack user IDs or channel IDs.
+- Write about the work, never about the person: do not say that somebody is slow, quiet or wrong.
 
 ## Claude prompts
 

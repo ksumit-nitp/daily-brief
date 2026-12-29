@@ -31,7 +31,14 @@ Steps:
      that is approved but not merged, it is not a promise of the user or a direct ask to them without an
      answer, and it began before the scan window you are given (the user may have been away, so an item from
      inside the window is new to them).
-3. A reaction, an "ok", or a promise to look later is not completion. A promise of the user, from a meeting
+3. Some work belongs to another person, and the user follows it or owns the launch that needs it. The prompt tells you
+   so, with the date of the last news. That another person has this work, or must act next, is not a reason to drop it.
+   KEEP it when it is open and it is late, blocked or without news since that date. DROP it when it is finished or
+   withdrawn, when newer news says that it goes well, or when the user asked again in the last three working days and
+   waits for the answer. That the user asked again is not a reason to drop it when the work or its launch is due today or
+   on the next working day. A decision that the user owns is open until the user wrote or said it where the others can
+   see it.
+4. A reaction, an "ok", or a promise to look later is not completion. A promise of the user, from a meeting
    or a message, is open until you find that it was done, handed off or withdrawn. That it has no ticket,
    link or reply is not a reason to drop it. A password, a token or a key that a message showed is open until it
    was replaced or revoked: a deleted message does not close it.

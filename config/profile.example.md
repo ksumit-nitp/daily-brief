@@ -1,6 +1,8 @@
 # Profile
 
-An example of `config/profile.md`. `daily-brief setup` asks questions and writes that file for you.
+An example of `config/profile.md`. `daily-brief setup` asks six questions and writes that file for you.
+`daily-brief setup --more` asks for the rest. `Work` decides which rules you get. Name one or more of these, with
+commas between them: `hands-on work`, `lead people`, `own a product`.
 Keep it short and true. Update it when your projects change.
 
 ## Me
@@ -8,7 +10,7 @@ Keep it short and true. Update it when your projects change.
 - Name: Your Name
 - Role: Backend engineer
 - Team: Team X
-- Work: build features, answer the team on Slack, run planning meetings
+- Work: hands-on work, answer the team on Slack, run planning meetings
 - Time zone: Asia/Kolkata
 - Tools: Slack, Gmail, GitHub, Notion, Google Drive, Google Calendar
 - Meeting notes: ~/meetings, Google Drive
@@ -38,6 +40,20 @@ Keep it short and true. Update it when your projects change.
 
 - Asha: my manager.
 - Ravi: owns service Y; often asks me for reviews.
+
+## People whose work I follow
+
+For a person who leads others: one line for each person, such as "Ravi: the search index move". It adds the rules
+of `prompt/lead.md`.
+
+- none
+
+## Decisions and launches I own
+
+For a person who owns a product: one line for each, such as "New checkout: go or no-go on 20 March". It adds the
+rules of `prompt/product.md`.
+
+- none
 
 ## Slack channels to watch
 

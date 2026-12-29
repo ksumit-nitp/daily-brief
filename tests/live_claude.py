@@ -6,6 +6,10 @@ import json
 import os
 import shutil
 import subprocess
+import sys
+import time
+
+from sandbox import REPO
 
 SHIM = """#!/bin/bash
 args=()
@@ -37,6 +41,19 @@ if query:
     sys.exit(subprocess.run(["jq", "-r", query], input=json.dumps(data), universal_newlines=True).returncode)
 print(json.dumps(data))
 '''
+
+
+def at(day, clock):
+    """The epoch second of a day of March 2026, the month of the made-up data."""
+    hour, minute = map(int, clock.split(":"))
+    return int(time.mktime((2026, 3, day, hour, minute, 0, 0, 0, -1)))
+
+
+def slack(box, me, users, channels, messages):
+    """Write the data of a made-up Slack. Return the MCP settings file that LIVE_MCP takes."""
+    data = box.write("slack.json", json.dumps({"me": me, "users": users, "channels": channels, "messages": messages}))
+    server = {"command": sys.executable, "args": [os.path.join(REPO, "tests", "fake_slack.py"), data]}
+    return box.write("mcp.json", json.dumps({"mcpServers": {"claude_ai_Slack": server}}))
 
 
 def make_brief(box, tools, since, **settings):
