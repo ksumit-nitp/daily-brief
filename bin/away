@@ -1,0 +1,28 @@
+#!/bin/bash
+# Pause the daily brief while you are away.
+# Usage: away YYYY-MM-DD   (your last day away; no briefs up to and including it)
+#        away off          (cancel)
+#        away              (show the current state)
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+FILE="$ROOT/out/.away-until"
+
+case "${1:-}" in
+  "")
+    if [ -f "$FILE" ]; then echo "Away until $(cat "$FILE") (inclusive)."; else echo "Not away."; fi
+    ;;
+  off)
+    rm -f "$FILE"
+    echo "Away mode is off."
+    ;;
+  *)
+    if [ "$(date -j -f '%Y-%m-%d' "$1" '+%Y-%m-%d' 2>/dev/null)" != "$1" ]; then
+      echo "Give your last day away as YYYY-MM-DD." >&2
+      exit 2
+    fi
+    mkdir -p "$ROOT/out"
+    printf '%s\n' "$1" >"$FILE"
+    echo "No briefs up to and including $1. Your first brief after that covers everything since your last brief."
+    ;;
+esac

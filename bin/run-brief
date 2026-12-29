@@ -1,0 +1,384 @@
+#!/bin/bash
+# Make today's brief: run the agent, render the page, open it.
+# Usage: run-brief [--force] [--no-open] [--render-only] [--since "YYYY-MM-DD[ HH:MM]"]
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+[ -f "$ROOT/config/local.env" ] && . "$ROOT/config/local.env"
+. "$ROOT/bin/lib.sh"
+
+PROFILE="${BRIEF_PROFILE:-$ROOT/config/profile.md}"
+MODEL="${BRIEF_MODEL:-opus}"
+FALLBACK_MODEL="${BRIEF_FALLBACK_MODEL:-sonnet}"
+VERIFIER_MODEL="${BRIEF_VERIFIER_MODEL:-sonnet}"
+EFFORT="${BRIEF_EFFORT:-medium}"
+TIMEOUT_MIN="${BRIEF_TIMEOUT_MIN:-25}"
+ATTEMPTS="${BRIEF_ATTEMPTS:-2}"
+OPEN_PAGE="${BRIEF_OPEN:-1}"
+KEEP_RUN_FILES="${BRIEF_KEEP_RUN_FILES:-0}"
+
+usage() { echo 'usage: run-brief [--force] [--no-open] [--render-only] [--since "YYYY-MM-DD[ HH:MM]"]' >&2; exit 2; }
+
+FORCE=0
+RENDER_ONLY=0
+SINCE_ARG=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --force) FORCE=1 ;;
+    --no-open) OPEN_PAGE=0 ;;
+    --render-only) RENDER_ONLY=1 ;;
+    --since) [ $# -ge 2 ] || usage; SINCE_ARG="$2"; shift ;;
+    *) usage ;;
+  esac
+  shift
+done
+
+if [ -n "$SINCE_ARG" ]; then
+  [[ "$SINCE_ARG" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] && SINCE_ARG="$SINCE_ARG 09:00"
+  if ! date -j -f '%Y-%m-%d %H:%M' "$SINCE_ARG" '+%s' >/dev/null 2>&1; then
+    echo "--since must be YYYY-MM-DD or 'YYYY-MM-DD HH:MM'" >&2
+    exit 2
+  fi
+fi
+
+DAY="$(date +%F)"
+OUT="$ROOT/out/$DAY"
+mkdir -p "$OUT"
+LOG="$OUT/run.log"
+
+log() { printf '%s %s\n' "$(date '+%H:%M:%S')" "$*" | tee -a "$LOG" >&2; }
+notify() { osascript -e "display notification \"$1\" with title \"Daily brief\"" >/dev/null 2>&1 || true; }
+open_page() { [ "$OPEN_PAGE" = 1 ] && open "$OUT/index.html"; return 0; }
+
+render() {
+  local optional=()
+  [ -f "$1/scan.json" ] && optional+=(--scan "$1/scan.json")
+  [ "${BRIEF_VIEW:-compact}" = expanded ] && optional+=(--expanded)
+  python3 "$ROOT/bin/render.py" "$1/brief.json" "$1" --day "$DAY" ${optional[@]+"${optional[@]}"} >>"$LOG" 2>&1
+}
+
+STAGE=""
+
+new_stage() { STAGE="$(mktemp -d "$ROOT/out/.stage-XXXXXX")"; }
+
+keep_failed() {
+  rm -rf "$OUT/failed"
+  mv "$STAGE" "$OUT/failed"
+}
+
+drop_run_files() {
+  python3 - "$STAGE" <<'PY'
+import json, os, sys
+stage = sys.argv[1]
+path = os.path.join(stage, "run.json")
+with open(path, encoding="utf-8") as source:
+    run = json.load(source)
+kept = {key: run.get(key) for key in ("duration_ms", "num_turns", "total_cost_usd")}
+kept["denied_tools"] = sorted({str(d.get("tool_name")) for d in run.get("permission_denials") or []})
+with open(path, "w", encoding="utf-8") as out:
+    json.dump(kept, out)
+for name in ("prompt.md", "agents.json", "settings.json"):
+    try:
+        os.remove(os.path.join(stage, name))
+    except FileNotFoundError:
+        pass
+PY
+}
+
+# Swap the day directory with its staged replacement in one filesystem operation.
+publish() {
+  if [ "$KEEP_RUN_FILES" != 1 ] && [ -f "$STAGE/run.json" ]; then
+    drop_run_files 2>>"$LOG" || return 1
+  fi
+  cp "$LOG" "$STAGE/run.log" || return 1
+  python3 - "$OUT" "$STAGE" <<'PUBLISH'
+import ctypes
+import os
+import sys
+
+libc = ctypes.CDLL(None, use_errno=True)
+swap = libc.renamex_np
+swap.argtypes = (ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint)
+swap.restype = ctypes.c_int
+destination, stage = map(os.fsencode, sys.argv[1:])
+rename_swap = 2  # macOS RENAME_SWAP
+
+def swap_directories():
+    if swap(destination, stage, rename_swap):
+        error = ctypes.get_errno()
+        raise OSError(error, os.strerror(error))
+
+pending_link = stage + b".latest"
+latest = os.path.join(os.path.dirname(destination), b"latest")
+os.symlink(os.path.basename(destination), pending_link)
+try:
+    swap_directories()
+    try:
+        os.replace(pending_link, latest)
+    except OSError:
+        swap_directories()
+        raise
+finally:
+    if os.path.lexists(pending_link):
+        os.unlink(pending_link)
+PUBLISH
+  [ "$?" = 0 ] || return 1
+  write_state published
+}
+
+recover_unfinished_publish() {
+  local old day
+  for old in "$ROOT"/out/.old-*; do
+    [ -d "$old" ] || continue
+    day="$ROOT/out/${old##*/.old-}"
+    if [ -f "$day/index.html" ]; then
+      rm -rf "$old"
+    else
+      rm -rf "$day"
+      mv "$old" "$day"
+    fi
+  done
+}
+
+acquire_run_lock() {
+  if ! take_lock; then
+    echo "Another run is active. Stopping." >&2
+    exit 1
+  fi
+  recover_unfinished_publish
+}
+
+start_run() {
+  trap finish EXIT
+  rm -rf "$ROOT"/out/.stage-*
+  write_state running
+}
+
+finish() {
+  [ "$(run_state "$DAY")" = running ] && write_state failed
+  rm -rf "$ROOT"/out/.stage-*
+}
+
+if [ "$RENDER_ONLY" = 1 ]; then
+  acquire_run_lock
+  if [ -f "$OUT/failed/brief.json" ]; then
+    start_run
+    new_stage && cp "$OUT/failed/"* "$STAGE" && render "$STAGE" && publish && open_page
+  elif [ -f "$OUT/brief.json" ]; then
+    render "$OUT" && open_page
+  else
+    log "There is no brief to render today. Run: daily-brief"
+    exit 1
+  fi
+  exit $?
+fi
+
+if [ "$FORCE" = 0 ] && [ -f "$OUT/index.html" ]; then
+  log "Today's brief exists. Opening it."
+  open_page
+  exit 0
+fi
+
+if [ "$FORCE" = 0 ] && [ "$(date +%u)" -gt 5 ]; then
+  log "Weekend. No brief. Use --force to make one."
+  exit 0
+fi
+
+AWAY_FILE="$ROOT/out/.away-until"
+if [ -f "$AWAY_FILE" ]; then
+  AWAY_UNTIL="$(tr -d '[:space:]' <"$AWAY_FILE")"
+  if [ "$FORCE" = 0 ] && [[ ! "$DAY" > "$AWAY_UNTIL" ]]; then
+    log "Away until $AWAY_UNTIL. No brief. Use --force to make one."
+    exit 0
+  fi
+  [[ "$DAY" > "$AWAY_UNTIL" ]] && rm -f "$AWAY_FILE"
+fi
+
+if [ -t 0 ] && ! "$ROOT/bin/setup" --check 2>/dev/null; then
+  "$ROOT/bin/setup"
+fi
+if ! PROBLEM="$("$ROOT/bin/setup" --check 2>&1)"; then
+  log "$PROBLEM Run: daily-brief setup. Then run: daily-brief"
+  notify "Set up your profile first. Run: daily-brief setup. Then run: daily-brief"
+  exit 1
+fi
+
+acquire_run_lock
+start_run
+
+if ! python3 - "$(claude --version 2>>"$LOG")" <<'CLAUDE_VERSION'; then
+import re
+import sys
+
+version = re.match(r"^(\d+)\.(\d+)\.(\d+)", sys.argv[1])
+sys.exit(0 if version and tuple(map(int, version.groups())) >= (2, 1, 295) else 1)
+CLAUDE_VERSION
+  log "The read-only guard needs Claude Code 2.1.295 or later. Run: claude update"
+  exit 1
+fi
+
+if ! printf '{"tool_name": "Write", "tool_input": {}}' | python3 "$ROOT/bin/guard.py" 2>>"$LOG" | grep -q '"deny"'; then
+  log "The read-only guard does not work. No brief. Check: python3 $ROOT/bin/guard.py"
+  notify "The read-only guard does not work. See out/$DAY/run.log"
+  exit 1
+fi
+
+SCAN_END="$(date +%s)"
+find_window "$DAY"
+[ -n "$SINCE_ARG" ] && SINCE="$(date -j -f '%Y-%m-%d %H:%M:%S' "$SINCE_ARG:00" '+%s')"
+SINCE_TEXT="$(date -r "$SINCE" '+%Y-%m-%d %H:%M %Z')"
+
+new_stage
+WORK="$STAGE"
+{
+  cat "$ROOT/prompt/brief.md"
+  printf '\n\n# Profile\n\n'
+  cat "$PROFILE"
+  printf '\n\n# Run context\n\n'
+  printf -- '- Now: %s (%s)\n' "$(date '+%A %Y-%m-%d %H:%M %Z')" "$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
+  printf -- '- Scan window starts: %s\n' "$SINCE_TEXT"
+  if [ -n "$PREV_DAY" ]; then printf -- '- Previous brief: %s\n' "$ROOT/out/$PREV_DAY/brief.json"; else printf -- '- Previous brief: none\n'; fi
+  python3 "$ROOT/bin/unread.py" "$ROOT/out/$PREV_DAY/scan.json" "$PROFILE" "$OLDEST" "$SINCE" 2>>"$LOG" || exit 1
+} >"$WORK/prompt.md"
+
+python3 - "$ROOT/prompt/verifier.md" "$VERIFIER_MODEL" >"$WORK/agents.json" <<'PY'
+import json, sys
+prompt = open(sys.argv[1], encoding="utf-8").read()
+print(json.dumps({"todo-verifier": {
+    "description": "Checks one daily-brief to-do candidate against its newest activity and returns KEEP or DROP as JSON.",
+    "prompt": prompt,
+    "model": sys.argv[2],
+}}))
+PY
+
+NOTES_DIRS=()
+while IFS= read -r place; do
+  case "$place" in
+    "~/"*) place="$HOME/${place#\~/}" ;;
+    /*) ;;
+    *) continue ;;
+  esac
+  if [ -d "$place" ]; then NOTES_DIRS+=(--add-dir "$place"); else log "The meeting notes folder $place does not exist."; fi
+done < <(sed -n 's/^- Meeting notes:[[:space:]]*//p' "$PROFILE" | tr ',' '\n' | sed 's/^ *//; s/ *$//')
+
+DENY=()
+while IFS= read -r line; do
+  line="${line%%#*}"
+  line="$(printf '%s' "$line" | tr -d '[:space:]')"
+  [ -n "$line" ] && DENY+=("$line")
+done <"$ROOT/config/deny-tools.txt"
+
+python3 - "$ROOT/bin/guard.py" "$LOG" "$WORK/.guard-ready" >"$WORK/settings.json" <<'PY'
+import json, shlex, sys
+
+guard, log, marker = map(shlex.quote, sys.argv[1:])
+check = {"type": "command", "command": "python3 {} {}".format(guard, log), "timeout": 10, "onFailure": "block"}
+startup = {"type": "command", "command": "/usr/bin/touch {}".format(marker), "timeout": 10, "onFailure": "block"}
+print(json.dumps({"disableAllHooks": False, "hooks": {
+    "PreToolUse": [{"matcher": "*", "hooks": [check]}],
+    "SessionStart": [{"matcher": "startup", "hooks": [startup]}],
+}}))
+PY
+
+if ! (
+  cd "$ROOT" || exit 1
+  SHELL=/bin/bash perl -e 'alarm shift; exec @ARGV or die "exec failed: $!"' 30 \
+    claude -p --init-only --no-session-persistence --settings "$WORK/settings.json" --tools "" \
+    </dev/null >/dev/null 2>>"$LOG" 9>&-
+) || [ ! -f "$WORK/.guard-ready" ]; then
+  log "Claude Code did not load the read-only hooks. Check your Claude Code settings and organisation policy."
+  notify "The read-only hooks are unavailable. See out/$DAY/run.log"
+  exit 1
+fi
+
+SESSION=()
+[ "$KEEP_RUN_FILES" = 1 ] || SESSION=(--no-session-persistence)
+
+extract() {
+  python3 - "$STAGE/run.json" "$STAGE/brief.json" "$ROOT/schema/brief.schema.json" <<'PY'
+import json, sys
+try:
+    run = json.load(open(sys.argv[1], encoding="utf-8"))
+except ValueError:
+    sys.exit("Claude gave no result")
+brief = run.get("structured_output")
+if not isinstance(brief, dict):
+    sys.stderr.write("no brief in result: {}\n".format(str(run.get("result"))[:500]))
+    sys.exit(1)
+missing = [key for key in json.load(open(sys.argv[3], encoding="utf-8"))["required"] if key not in brief]
+if missing:
+    sys.stderr.write("the brief has no {}\n".format(", ".join(missing)))
+    sys.exit(1)
+json.dump(brief, open(sys.argv[2], "w", encoding="utf-8"), indent=2, ensure_ascii=False)
+denied = [d.get("tool_name") for d in run.get("permission_denials") or []]
+if denied:
+    sys.stderr.write("tools denied during run: {}\n".format(", ".join(sorted(set(denied)))))
+PY
+}
+
+write_scan() {
+  python3 - "$STAGE" "$SINCE" "$SCAN_END" "${PREV_END:-null}" "$(date +%s)" "$MODEL" "$FALLBACK_MODEL" "$EFFORT" <<'SCAN'
+import json, os, sys
+stage, since, until, previous_end, finished, model, fallback, effort = sys.argv[1:]
+with open(os.path.join(stage, "run.json"), encoding="utf-8") as source:
+    used = json.load(source).get("modelUsage") or {}
+wanted = [alias.split("[")[0] for alias in (model, fallback)]
+scan = {"since": int(since), "until": int(until), "previous_end": json.loads(previous_end), "finished": int(finished),
+        "model": next((name for alias in wanted for name in used if alias in name), model), "effort": effort}
+with open(os.path.join(stage, "scan.json"), "w", encoding="utf-8") as out:
+    json.dump(scan, out)
+SCAN
+  [ "$?" = 0 ] && python3 "$ROOT/bin/unread.py" "$ROOT/out/$PREV_DAY/scan.json" "$PROFILE" "$OLDEST" "$SINCE" "$STAGE"
+}
+
+cd "$ROOT" || exit 1
+ok=0
+for attempt in $(seq 1 "$ATTEMPTS"); do
+  log "Attempt $attempt: model=$MODEL effort=$EFFORT window from $SINCE_TEXT"
+  new_stage && cp "$WORK/prompt.md" "$WORK/agents.json" "$WORK/settings.json" "$STAGE" || exit 1
+  # macOS has no timeout(1); perl's alarm kills claude if it runs too long.
+  # Bash keeps Claude's shell off ~/.zshrc: a .zshrc that reads ~/Documents makes macOS ask for Documents access.
+  SHELL=/bin/bash perl -e 'alarm shift; exec @ARGV or die "exec failed: $!"' "$((TIMEOUT_MIN * 60))" \
+    claude -p \
+      --model "$MODEL" --fallback-model "$FALLBACK_MODEL" --effort "$EFFORT" \
+      --permission-mode auto \
+      ${NOTES_DIRS[@]+"${NOTES_DIRS[@]}"} \
+      --tools "Read,Grep,Glob,Bash,Agent,ToolSearch" \
+      --disallowedTools "${DENY[@]}" \
+      --settings "$STAGE/settings.json" \
+      ${SESSION[@]+"${SESSION[@]}"} \
+      --agents "$STAGE/agents.json" \
+      --json-schema "$(cat "$ROOT/schema/brief.schema.json")" \
+      --output-format json \
+      <"$STAGE/prompt.md" >"$STAGE/run.json" 2>>"$LOG" 9>&-
+  status=$?
+  if extract 2>>"$LOG"; then
+    [ "$status" = 0 ] || log "Claude reported an error after the brief was complete (exit $status). The brief is kept."
+    ok=1
+    break
+  fi
+  log "Attempt $attempt failed (exit $status)."
+  keep_failed
+  [ "$attempt" -lt "$ATTEMPTS" ] && sleep 120
+done
+
+if [ "$ok" != 1 ]; then
+  log "No brief today. See $LOG"
+  notify "The brief failed. See out/$DAY/run.log"
+  exit 1
+fi
+
+if ! write_scan 2>>"$LOG" || ! render "$STAGE"; then
+  keep_failed
+  log "Render failed. To try again with no agent run: daily-brief render. See $LOG"
+  notify "The brief could not be rendered. See out/$DAY/run.log"
+  exit 1
+fi
+if ! publish; then
+  log "The brief could not be saved in $OUT."
+  notify "The brief could not be saved. See out/$DAY/run.log"
+  exit 1
+fi
+log "Brief ready: $OUT/index.html"
+notify "Your brief is ready."
+open_page
