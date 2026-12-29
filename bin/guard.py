@@ -6,6 +6,7 @@ Usage: guard.py [LOG]    (LOG gets one line for each refusal)
 Claude Code sends the call as JSON on stdin. No output lets the call go on to the normal permission check.
 """
 import json
+import os
 import re
 import shlex
 import sys
@@ -24,7 +25,13 @@ GH_READS = {
 }
 API_SWITCHES = {"--paginate", "--slurp", "--include", "-i", "--silent"}
 API_VALUES = {"--jq", "-q", "--template", "-t", "--cache"}
+URL = re.compile(r"https://([\w.-]+)(?=/|\Z)", re.ASCII)
 REST_PATH = re.compile(r"/?(?:repos|search|user|orgs|notifications)(?:/[A-Za-z0-9_.-]+)*(?:\?[^#\s]*)?\Z")
+
+
+# Text that the shell and shlex read as the same words: no operator, expansion, escape or comment.
+WORD = r"(?:[\w@%+=:,./-]|'[^']*'|\"[^\"$`\\!]*\")+"
+COMMAND = re.compile(r"{0}(?: +{0})*".format(WORD), re.ASCII)
 
 
 class Refused(Exception):
@@ -34,13 +41,9 @@ class Refused(Exception):
 def command_words(command):
     """Accept only a single command whose shell text exactly represents its arguments."""
     line = command.strip()
-    try:
-        words = shlex.split(line)
-    except ValueError:
-        raise Refused("a quote is not closed") from None
-    if not words or line != shlex.join(words):
-        raise Refused("use one command with no shell operators and single-quote each complete argument that needs it")
-    return words
+    if not COMMAND.fullmatch(line):
+        raise Refused("use one command with no shell operators, and put each argument that needs it in single quotes")
+    return shlex.split(line)
 
 
 def check_api(args):
@@ -79,6 +82,32 @@ def check_api(args):
         raise Refused("gh api cannot read a field from a file")
 
 
+def known_servers():
+    """github.com, and each server where gh is signed in."""
+    folder = os.environ.get("GH_CONFIG_DIR") or os.path.join(os.environ.get("XDG_CONFIG_HOME") or "~/.config", "gh")
+    try:
+        hosts = Path(folder, "hosts.yml").expanduser().read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        hosts = ""
+    names = re.findall(r"^([\w.-]+):", hosts, re.M) + ["github.com", os.environ.get("GH_HOST") or "github.com"]
+    return {name.lower() for name in names}
+
+
+def check_servers(group, args):
+    """gh contacts the server that a URL, or a repository in the form SERVER/OWNER/REPO, names."""
+    named = []
+    for before, arg in zip([""] + args, args):
+        urls = URL.findall(arg)
+        named += urls if len(urls) == arg.count("://") else [arg]
+        joined = re.match(r"(?:-\w*?R=?|--repo=)(.+)", arg, re.S)
+        is_repo = group == "repo" or re.fullmatch(r"-\w*R|--repo", before)
+        repo = joined.group(1) if joined else arg if is_repo else ""
+        if not repo.startswith("https://") and ("@" in repo or repo.count("/") > 1):
+            named.append(repo.split("/")[0])
+    if {name.lower() for name in named} - known_servers():
+        raise Refused("gh may contact only github.com and the servers where it is signed in")
+
+
 def check_command(words):
     name, args = words[0], words[1:]
     if name == "gh":
@@ -91,6 +120,8 @@ def check_command(words):
                  (arg.startswith("-") and not arg.startswith("--") and "w" in arg.split("=", 1)[0])
                  for arg in args):
             raise Refused("do not open a browser")
+        elif group != "search":
+            check_servers(group, args[2:])
     elif name == "date":
         if args[:1] == ["-u"]:
             args = args[1:]

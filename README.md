@@ -28,10 +28,30 @@ Each item has its evidence: a link, or the meeting, its date and the transcript 
 button that opens a new Claude chat with a prepared request, for example **Draft the reply with Claude**, and a
 **Copy prompt** button. You read the request in the chat before you send it. The button of an update is
 **More info**. **Plan meeting** asks Claude to collect the context for a meeting, and shows only for meetings
-with other people that you attend. Only actions have a check box.
+with other people that you attend.
 
-The rules fit developers best today. Managers and product managers can use it, but it has no rules for their
-work yet.
+**Done and Snooze.** Only actions have a check box and a **Snooze** menu. The next brief knows what you clicked:
+
+- **Done**: the action stays out, also when its title, its rank or its links change, and when a board still shows it
+  as open. It comes back for new work after the page that you marked, such as a follow-up request or a changed
+  deadline. The page then says **Open again** and why.
+- **Snooze**: the action stays out until the day that you choose, also when there is news. On that day you see it
+  again, or the end of the page says why it is closed.
+- The end of the page names what you do not see: a snoozed action until its day, a done action on the first page after
+  your click, and each action or piece of work of your last page that is not on this one, for example because it is
+  finished or now part of another item. **Show it in the next brief** brings it back.
+- If the brief is not sure that two actions are the same, or if a done action still comes back after a week, it shows
+  the action with a note.
+
+**The rules follow your role.** Your answers in the setup decide which rules the agent gets:
+
+| Your work | What the brief adds |
+| --- | --- |
+| You build | Your PRs, checks, deploys, reviews and tasks. Everybody gets these rules. |
+| You lead people | Work that you gave to others, what blocks them, and decisions that wait for you (`prompt/lead.md`) |
+| You own a product | Launch dates, parts that are late or have no owner, and open decisions (`prompt/product.md`) |
+
+You can have more than one. The brief writes about the work of other people, and never judges a person.
 
 ## How it works
 
@@ -44,17 +64,19 @@ work yet.
    - **Skip today** makes no brief today. The next brief reads from your last brief, so it covers
      today too.
    - If you do not answer, the popup closes after 15 minutes and shows again.
-2. `bin/run-brief` starts `claude -p` in auto mode. The prompt is `prompt/brief.md`, plus your
-   profile (`config/profile.md`) and the run context (time, scan window, previous brief).
+2. `bin/run-brief` starts `claude -p` in auto mode. The prompt is `prompt/brief.md`, plus the rules for your role,
+   your profile (`config/profile.md`) and the run context (time, scan window, previous brief).
 3. The agent reads your sources and joins what is the same task. A second agent (`prompt/verifier.md`) checks
    each action against its newest activity. The agent returns JSON that agrees with `schema/brief.schema.json`.
-4. `bin/tasks.py` finds possible repeats. `bin/render.py` writes the JSON into `template/brief.html`
-   as one HTML file. It escapes all text and accepts only `https` links. It adds a public-domain painting from
-   the Art Institute of Chicago.
+4. `bin/marks.py` takes out the actions that you marked as done or snoozed. `bin/tasks.py` finds possible
+   repeats. `bin/render.py` writes the JSON into `template/brief.html` as one HTML file. It escapes all text and
+   accepts only `https` links. It adds a public-domain painting from the Art Institute of Chicago.
 5. `bin/run-brief` puts the page, its data and the scan window in `out/YYYY-MM-DD/` in one step, and only
    if all of them are good. A run that fails does not change the last good brief, and the next scan still
    starts where the last good scan ended. If Claude reports an error after the brief is complete, the brief is kept.
 6. The page opens in your default browser. You also get a macOS notification.
+7. When you click **Done** or **Snooze**, the page sends it to `bin/marks-server` on your Mac, which saves it in
+   `out/.marks.json`. launchd starts this program for the first click, and it stops after a quiet minute.
 
 All output stays on your Mac, in `out/YYYY-MM-DD/`:
 
@@ -62,19 +84,22 @@ All output stays on your Mac, in `out/YYYY-MM-DD/`:
 | --- | --- |
 | `index.html` | The brief |
 | `brief.json` | The data from the agent |
-| `run.json` | The time, turns, cost and refused tools of the run |
+| `run.json` | The turns, the cost (in total and for each model) and the refused tools of the run |
 | `run.log` | The log of the run |
 | `prompt.md` | The exact prompt that the agent received, if `BRIEF_KEEP_RUN_FILES` is `1` |
-| `scan.json` | The scan window and the time that the run finished, in epoch seconds, with the model and the effort. The next brief starts at `until`. `unread` has each source that is not fully read, with its first missed time |
+| `scan.json` | The scan window and the time that the run finished, in epoch seconds, with the model, the effort and the cost. The next brief starts at `until`. `unread` has each source that is not fully read, with its first missed time, and `missing` says which part. `tools` and `notes` say which sources your profile named |
 | `failed/` | The files of the last run that failed, until a run is good |
 
-`out/latest` points to the newest brief.
+`out/latest` points to the newest brief. `out/.marks.json` has the actions that you marked as done or snoozed, for 90
+days. `out/.marks-server.json` has the port and the token that the page uses to save them.
 
 ## Requirements
 
 - macOS, with [Claude Code](https://code.claude.com/docs/en/setup) (`claude`) signed in.
-- Each run uses your Claude plan or credit. A run on a busy day can cost more than $10. `run.json` shows the
-  cost of each run.
+- Each run uses your Claude plan or credit. A run on a busy day can cost more than $10. The end of each page
+  shows the cost of its run, and `daily-brief costs` shows the cost of each brief that you have. A run that failed, or
+  that a later run of the same day replaced, is not in that list. An attempt that the time limit stopped reports no
+  cost, so it is not in the sum.
 - The claude.ai connectors for the tools that you use: Slack, Gmail, Google Drive, Notion and Google
   Calendar. Connect them in claude.ai settings, or with `/mcp` in Claude Code.
 - `gh`, signed in to GitHub, if you use GitHub.
@@ -89,8 +114,8 @@ All output stays on your Mac, in `out/YYYY-MM-DD/`:
    git clone https://github.com/ksumit-nitp/daily-brief.git ~/work/daily-brief
    cd ~/work/daily-brief
    ```
-2. Install the `daily-brief` command and the weekday popup. The popup does not ask before the time
-   that you give (the default is 09:30):
+2. Install the `daily-brief` command, the weekday popup, and the small program that saves **Done** and **Snooze**. The
+   popup does not ask before the time that you give (the default is 09:30):
 
    ```bash
    bin/install 09:30
@@ -98,10 +123,18 @@ All output stays on your Mac, in `out/YYYY-MM-DD/`:
 
    The command goes in `~/.local/bin`. That folder must be in your `PATH`.
 3. Answer the setup questions. `bin/install` asks them if you have no profile, and starts the weekday popup
-   only after the profile is saved. They are about your name, role, team, sort of work, tools, meeting
-   notes, projects, people and duties. Questions about Slack and GitHub show only if you use them, for
-   example where to confirm a deploy. The setup finds your name, email, GitHub login and time zone, and you
-   can correct them. To change an answer later, run `daily-brief setup`. Enter keeps the current answer.
+   only after the profile is saved.
+   - One screen shows the name, email and time zone that the setup found. Press Enter, or correct them.
+   - Six questions ask for your role, sort of work, tools, top projects, people and, if you want, meeting notes.
+   - The setup asks for a Slack ID, a GitHub login or a Notion board only when you use that tool.
+   - If you say at the second question that you lead people or own a product, the setup asks one more question about
+     that. Your title gives the suggestion in `[ ]`, and your answer decides. A list of people or launches that you
+     keep there also gives you its rules, and `-` removes them.
+
+   To change an answer later, run `daily-brief setup` again. Enter keeps the current answer, and `-` clears an
+   optional one. If you write the profile by hand, put `hands-on work`, `lead people` or `own a product` in `Work`,
+   with commas around each of them. To add your team, task boards, duties, Slack channels, the place where deploys are
+   confirmed, or things to ignore, run `daily-brief setup --more`.
 4. Make a brief now, to test the setup:
 
    ```bash
@@ -109,7 +142,7 @@ All output stays on your Mac, in `out/YYYY-MM-DD/`:
    ```
 
 To get a new version, run `git pull` in the folder. If the notes of the new version ask for it, run
-`bin/install` again.
+`bin/install` again. Without a time, it keeps the time that you have.
 
 ## Which command to run
 
@@ -121,13 +154,15 @@ Run `daily-brief info` to see this list, and the state of today's brief, the wee
 | Make a new brief now, also at the weekend. | `daily-brief new` |
 | Make a new brief that reads from 3 Dec, 09:00. You can also give `"2026-12-03 14:00"`. | `daily-brief new --since 2026-12-03` |
 | Open the newest brief, with no agent run. | `daily-brief open` |
-| Set or change your name, team, projects and tools. | `daily-brief setup` |
+| Set or change your role, tools, projects and people. | `daily-brief setup` |
+| Add your team, task boards, duties, channels, deploys and things to ignore. | `daily-brief setup --more` |
 | Render today's `brief.json` again, after you change the template or after a render failed. | `daily-brief render` |
 | Find why a brief failed. Shows the newest `run.log` and `out/launchd.log`. | `daily-brief logs` |
+| Show the cost and the time of each brief, with the averages of quiet and crowded days. | `daily-brief costs` |
 | Stop the popup up to and including 24 Dec. | `daily-brief away 2026-12-24` |
 | Cancel away mode. With no argument, `daily-brief away` shows the state. | `daily-brief away off` |
-| Install the popup, or change the time it asks from. | `daily-brief install 09:30` |
-| Remove the popup. The `daily-brief` command stays. | `daily-brief uninstall` |
+| Install the popup and the program that saves Done and Snooze, or change the time that the popup asks from. | `daily-brief install 09:30` |
+| Remove both of them. The `daily-brief` command stays. | `daily-brief uninstall` |
 | Show the commands and the state. | `daily-brief info` |
 | Render the sample data, with no agent run. | `python3 bin/render.py examples/sample-brief.json /tmp/sample` |
 
@@ -142,15 +177,17 @@ Add `--no-open` to `daily-brief` or `daily-brief new` to keep the browser closed
 - **Your open PRs:** those that changed in the last two weeks. An older PR is in the brief only when it is
   approved, needs changes, or a person or a ticket names it.
 - **PRs for your review:** first those that a person sent you in a direct message or with your name, then those
-  that tag your team. Add a line `Review channel: #team-x-prs, team tag @team-x-backend` to the Slack channels in
-  your profile. Then a request that is only on GitHub is not an action: the end of the page shows how many
-  there are.
+  that tag your team. Run `daily-brief setup --more` and add this line to the Slack channels:
+  `Review channel: #team-x-prs, team tag @team-x-backend`. Then a request that is only on GitHub is not an
+  action: the end of the page shows how many there are.
 - **Long lists:** it reads all pages, up to 500 rows of one list.
 - **Your tasks:** a task that waits for your review or decision counts, even when nothing in it changed. The
   less urgent ones are together in one action, with a link to each.
 - **What it could not read:** the top of **Today** names a source that failed, or a list that it did not finish.
-  Each next brief reads that source again from the first missed time, until a brief confirms that it read all of
-  it. If that takes longer than 14 days (`BRIEF_MAX_LOOKBACK_DAYS`), the page says which days are in no brief.
+  An action from that source stays on the page, and says that it was not checked. Each next brief reads the missing
+  part again, until a brief confirms that nothing is missing. If that takes longer than 14 days
+  (`BRIEF_MAX_LOOKBACK_DAYS`), the page says which days are in no brief. If you do not need a channel or a board, add
+  it to the things to ignore with `daily-brief setup --more`.
 
 ## Weekends and leave
 
@@ -189,9 +226,13 @@ Copy `config/local.env.example` to `config/local.env` and change the values:
 | To change | Edit |
 | --- | --- |
 | What the agent looks for, and how it chooses items | `prompt/brief.md` |
+| The extra rules for people who lead others, and for product managers | `prompt/lead.md`, `prompt/product.md` |
+| Which role gets these rules | `bin/profiles.py` |
 | How an action is checked | `prompt/verifier.md` |
 | How repeats are found | `bin/tasks.py` |
 | How a source that failed is read again | `bin/unread.py` |
+| What the agent gets from the previous brief | `bin/previous.py` |
+| How Done and Snooze work | `bin/marks.py`, `bin/marks-server` |
 | What the agent knows about you | `daily-brief setup`, or edit `config/profile.md` |
 | The fields of the brief | `schema/brief.schema.json`, then `bin/render.py` |
 | The design | `template/brief.css`, `template/brief.html`, `template/brief.js` |
@@ -217,9 +258,9 @@ made-up data. They cost money, and those with a made-up `gh` need `jq`.
   sending a message.
 - A hook, `bin/guard.py`, sees each tool call before it runs, also the calls of the second agent. It
   refuses each tool that is not in `config/allow-tools.txt`, so a new connector is blocked until you add its
-  read tools. Bash accepts one read-only `gh` or `date` command at a time. Before gathering data,
-  the runner checks that Claude Code loads the local hooks. If the hook
-  does not work, there is no run.
+  read tools. Bash accepts one read-only `gh` or `date` command at a time. `gh` may contact only github.com and
+  the servers where you are signed in. Before gathering data, the runner checks that Claude Code loads the local
+  hooks. If the hook does not work, there is no run.
 - To allow more read tools, for example from a company plugin, put their exact names in
   `config/allow-tools.local.txt`. That file is not in git.
 - The guard limits which tools the agent can call. It does not limit what your connectors can do: they keep
@@ -230,8 +271,10 @@ made-up data. They cost money, and those with a made-up `gh` need `jq`.
 - The agent can use only these built-in tools: Read, Grep, Glob, Bash, Agent and ToolSearch. It cannot
   write files.
 - The page shows agent text only as escaped plain text, and accepts only `https` links.
+- `bin/marks-server` listens only on `127.0.0.1`, so no other computer can reach it. It accepts only a request with
+  the token of your pages, so a web site cannot use it. It can only save Done and Snooze for an action of a brief.
 - If you give a folder for your meeting notes, the agent reads the transcripts and summaries in it, and
-  their text goes to Claude. Leave the answer empty to keep them out.
+  their text goes to Claude. To keep them out, type `-` at that question.
 - `out/` and `config/profile.md` are not in git, because they contain your work data.
 - A good run keeps the brief, and not the prompt, the full result or the Claude session. A failed run keeps
   its files in `failed/` until the next good run of that day. To keep all of them, set
@@ -247,8 +290,9 @@ made-up data. They cost money, and those with a made-up `gh` need `jq`.
 | `out/launchd.log` shows `Operation not permitted` | The folder is in `~/Documents`, `~/Desktop` or `~/Downloads`. macOS stops the job there. Move the folder, for example to `~/work`, and run `bin/install` again from the new place. |
 | **Meetings** says the calendar is not connected | Connect the Google Calendar connector in claude.ai, then run `daily-brief new`. |
 | **Today** says that a source was not checked | Read the `Guard refused` lines in `run.log`. Add a missing read tool to `config/allow-tools.local.txt`. |
-| **Today** says that a task board was not read | Add the link of the board to **Where my work is tracked** in `config/profile.md`. |
+| **Today** says that a task board was not read | Run `daily-brief setup --more` and add the link of the board. |
 | You skipped today, and now you want the brief | Run `daily-brief`. |
+| A tick says that it is saved only on this page, or there is no **Snooze** menu | Run `daily-brief install`. Pages that you made before that keep their ticks only in the browser. |
 | The painting does not show | The download failed. The page shows a gradient. The next run tries again. |
 
 Paintings: Art Institute of Chicago open access, public domain (CC0). https://www.artic.edu/open-access

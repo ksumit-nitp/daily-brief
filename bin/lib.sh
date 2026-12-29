@@ -1,7 +1,18 @@
-# Run state for ask, run-brief and daily-brief. The caller sets ROOT.
+# Names and run state for the scripts in this folder. The caller sets ROOT.
+LABEL="com.$(id -un).daily-brief"
+PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
+MARKS_LABEL="$LABEL-marks"
+MARKS_PLIST="$HOME/Library/LaunchAgents/$MARKS_LABEL.plist"
 RUN_LOCK="$ROOT/out/.run-lock"
 STATE_FILE="$ROOT/out/.run-state"
 MAX_LOOKBACK_DAYS="${BRIEF_MAX_LOOKBACK_DAYS:-14}"
+
+# Prints the time that the installed popup of this folder asks from.
+ask_from() {
+  [ -f "$PLIST" ] \
+    && [ "$(plutil -extract ProgramArguments.1 raw "$PLIST" 2>/dev/null)" = "$ROOT/bin/ask" ] \
+    && plutil -extract ProgramArguments.2 raw "$PLIST" 2>/dev/null
+}
 
 lock_is_live() {
   [ -f "$RUN_LOCK" ] || return 1

@@ -32,10 +32,12 @@ class EvidenceTest(unittest.TestCase):
     def test_summary_without_times_is_evidence_too(self):
         self.assertIn("Checkout sync, Fri 13 Mar<", page(promise(meeting_note={k: v for k, v in NOTE.items() if k != "time"})))
 
+    def test_note_with_a_day_that_does_not_exist_is_evidence_too(self):
+        self.assertIn("Checkout sync, 2026-02-30, 00:14:32", page(promise(meeting_note=dict(NOTE, date="2026-02-30"))))
+
     def test_item_with_no_evidence_is_dropped(self):
-        for fields in ({}, {"source_url": "file:///notes.txt"}, {"meeting_note": {}}, {"meeting_note": dict(NOTE, date="Friday")},
-                       {"meeting_note": dict(NOTE, meeting="")}, {"meeting_note": dict(NOTE, file="")},
-                       {"meeting_note": "Checkout sync"}):
+        for fields in ({}, {"source_url": "file:///notes.txt"}, {"source_url": "https://[notes"}, {"meeting_note": {}},
+                       {"meeting_note": dict(NOTE, meeting="")}, {"meeting_note": dict(NOTE, file="")}, {"meeting_note": "Checkout sync"}):
             with self.subTest(fields):
                 self.assertNotIn("Send Meera", page(promise(**fields)))
 

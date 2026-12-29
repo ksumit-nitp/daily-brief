@@ -25,7 +25,7 @@
           "refs": { "$ref": "#/definitions/refs" },
           "evidence": { "$ref": "#/definitions/evidence" },
           "label": { "type": "string", "description": "The project. Use the same text for all items of one project." },
-          "title": { "type": "string" },
+          "title": { "type": "string", "minLength": 1 },
           "stage": { "type": "string", "enum": ["ready", "blocked", "waiting", "in_progress", "draft"] },
           "state": { "type": "string", "maxLength": 40 },
           "changed": {
@@ -34,10 +34,11 @@
             "description": "What changed since the last brief. Leave it out if nothing that matters changed. The page opens the project."
           },
           "blocker": { "type": "string", "maxLength": 120, "description": "What stops the work. Leave it out if nothing does." },
+          "not_checked": { "$ref": "#/definitions/not_checked" },
           "deploy": { "$ref": "#/definitions/deploy" },
           "asked_on": { "$ref": "#/definitions/asked_on" },
           "next_step": { "type": "string" },
-          "source_url": { "type": "string", "pattern": "^https://" },
+          "source_url": { "type": "string", "pattern": "^https://[A-Za-z0-9.-]+([/?#:]|$)" },
           "meeting_note": { "$ref": "#/definitions/meeting_note" },
           "source_name": { "type": "string" },
           "cta_label": { "type": "string", "maxLength": 28 },
@@ -100,16 +101,33 @@
     "github_only_reviews": { "type": "integer", "minimum": 0, "description": "PRs that ask for the user's review only on GitHub. They are not actions." },
     "gaps": {
       "type": "array",
-      "description": "Sources that failed, are not connected or were read only in part: the name, a colon and what is missing.",
-      "items": { "type": "string", "pattern": "^[A-Z][^:]{1,39}: .+" }
+      "description": "Sources that failed, are not connected or could be read only in part: the name, a colon and what is missing, with its days.",
+      "items": { "type": "string", "pattern": "^[A-Z][^:]{1,99}: .+" }
+    },
+    "closed": {
+      "type": "array",
+      "description": "Only for actions with a show_now line in the run context that are finished or withdrawn, so that they are not in todos.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["task_id", "why"],
+        "properties": {
+          "task_id": { "$ref": "#/definitions/task_id" },
+          "why": { "type": "string", "minLength": 1, "maxLength": 160, "description": "The proof: who did or said what, and on which day." }
+        }
+      }
     },
     "caught_up": {
       "type": "array",
-      "description": "The sources with a Not read yet line in the run context that this brief read completely, from the time in that line to now.",
+      "description": "The sources with a Not read yet line in the run context of which no part is open any more, after what this brief read.",
       "items": { "type": "string" }
     }
   },
   "definitions": {
+    "not_checked": {
+      "type": "boolean",
+      "description": "True only when no tool could open the source of this item in this run. The page says that it was not checked."
+    },
     "asked_on": {
       "type": "string",
       "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
@@ -165,14 +183,14 @@
       "additionalProperties": false,
       "required": ["meeting", "date", "file"],
       "properties": {
-        "meeting": { "type": "string" },
+        "meeting": { "type": "string", "minLength": 1 },
         "date": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
         "time": {
           "type": "string",
           "pattern": "^[0-9]{1,2}:[0-9]{2}(:[0-9]{2})?$",
           "description": "The transcript time of the words that prove the item. Leave it out if the notes have no times."
         },
-        "file": { "type": "string", "description": "The file name, without its folder." }
+        "file": { "type": "string", "minLength": 1, "description": "The file name, without its folder." }
       }
     },
     "item": {
@@ -191,7 +209,7 @@
         "evidence": { "$ref": "#/definitions/evidence" },
         "label": { "type": "string" },
         "emphasis": { "type": "boolean" },
-        "title": { "type": "string" },
+        "title": { "type": "string", "minLength": 1 },
         "why_now": {
           "type": "string",
           "minLength": 1,
@@ -200,6 +218,17 @@
         },
         "deploy": { "$ref": "#/definitions/deploy" },
         "asked_on": { "$ref": "#/definitions/asked_on" },
+        "reopened": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["on", "why"],
+          "description": "Only for a to-do that the user marked as done, when something after that gives the user new work.",
+          "properties": {
+            "on": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "description": "The date of the new request or event. Today when nobody answered." },
+            "why": { "type": "string", "minLength": 1, "maxLength": 90, "description": "What is new." }
+          }
+        },
+        "not_checked": { "$ref": "#/definitions/not_checked" },
         "why_it_matters": {
           "type": "string",
           "minLength": 1,
@@ -207,7 +236,7 @@
           "description": "Only for an update: what it means for the user's work."
         },
         "body": { "type": "string" },
-        "source_url": { "type": "string", "pattern": "^https://" },
+        "source_url": { "type": "string", "pattern": "^https://[A-Za-z0-9.-]+([/?#:]|$)" },
         "meeting_note": { "$ref": "#/definitions/meeting_note" },
         "source_name": { "type": "string" },
         "cta_label": { "type": "string", "maxLength": 28 },

@@ -1,52 +1,25 @@
 // Run with: node --test tests/copy_button.test.js
 const { test } = require("node:test");
 const assert = require("node:assert");
-const fs = require("node:fs");
-const path = require("node:path");
-const vm = require("node:vm");
+const { open, settle } = require("./fake_page.js");
 
-const script = fs.readFileSync(path.join(__dirname, "..", "template", "brief.js"), "utf8");
+const PAGE = '<body data-day="2026-03-16"><button class="copy" data-prompt="Draft the reply">Copy prompt</button></body>';
+const TICKED = PAGE.replace("<button", '<li class="todo" data-key="1"><input type="checkbox"></li><button');
 
 async function clickCopy({ clipboard, execCommand, clicks = 1, storageUnavailable = false }) {
   const timers = [];
-  let onClick;
-  const button = {
-    textContent: "Copy prompt",
-    getAttribute: () => "Draft the reply",
-    addEventListener: (type, handler) => { onClick = handler; },
-  };
-  const area = { style: {}, select() {} };
-  const todo = {
-    getAttribute: () => "1",
-    querySelector: () => ({ addEventListener() {} }),
-  };
-  vm.runInNewContext(script, {
-    document: {
-      body: { getAttribute: () => "2026-03-16", appendChild() {}, removeChild() {} },
-      querySelectorAll: (selector) => {
-        if (selector === ".copy") return [button];
-        if (selector === ".todo" && storageUnavailable) return [todo];
-        return [];
-      },
-      querySelector: () => null,
-      createElement: () => area,
-      execCommand,
-    },
+  const refuse = () => { throw new Error("storage disabled"); };
+  const page = open(storageUnavailable ? TICKED : PAGE, {
+    execCommand,
     navigator: clipboard ? { clipboard } : {},
-    window: { isSecureContext: true },
-    localStorage: { getItem() {
-      if (storageUnavailable) throw new Error("storage disabled");
-      return null;
-    } },
     setTimeout: (fn) => timers.push(fn),
     clearTimeout: (id) => { if (id) timers[id - 1] = () => {}; },
-    setInterval() {},
-    Promise,
-    Date,
+    ...(storageUnavailable ? { localStorage: { getItem: refuse, setItem: refuse, removeItem: refuse } } : {}),
   });
+  const button = page.querySelector(".copy");
   for (let i = 0; i < clicks; i++) {
-    onClick();
-    await new Promise(setImmediate);
+    button.fire("click");
+    await settle();
   }
   const shown = button.textContent;
   timers.forEach((fn) => fn());

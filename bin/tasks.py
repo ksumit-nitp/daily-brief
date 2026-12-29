@@ -17,7 +17,7 @@ def links(item):
     """The supporting links of an item, without its own source and without repeats."""
     seen, found = {item.get("source_url")}, []
     for link in item.get("evidence") or []:
-        if isinstance(link, dict) and link.get("url") and link["url"] not in seen:
+        if isinstance(link, dict) and isinstance(link.get("url"), str) and link["url"] and link["url"] not in seen:
             seen.add(link["url"])
             found.append(link)
     return found

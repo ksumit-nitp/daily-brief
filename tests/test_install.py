@@ -32,7 +32,23 @@ class InstallTest(unittest.TestCase):
 
     def test_job_starts_when_the_profile_is_ready(self):
         self.assertEqual(self.box.run("install", "09:30").returncode, 0)
-        self.assertEqual(self.installed(), (True, "loaded\n"))
+        self.assertEqual(self.installed(), (True, "loaded\n" * 2))
+
+    def test_new_install_keeps_the_time_and_the_port(self):
+        self.box.run("daily-brief", "install", "08:00")
+        server = self.box.read("out/.marks-server.json")
+        self.assertIn("weekdays from 08:00", self.box.run("daily-brief", "install").stdout)
+        self.assertIn("weekdays from 08:00", self.box.run("daily-brief", "info").stdout)
+        self.assertEqual(self.box.read("out/.marks-server.json"), server)
+
+    def test_install_says_when_done_and_snooze_cannot_be_saved(self):
+        self.assertIn("saved only on the page", self.box.run("install").stderr)
+        self.assertIn("only on the page", self.box.run("daily-brief", "info").stdout)
+
+    def test_uninstall_removes_both_jobs(self):
+        self.box.run("install")
+        self.assertEqual(self.box.run("uninstall").returncode, 0)
+        self.assertFalse(self.installed()[0])
 
 
 class ReadinessTest(unittest.TestCase):

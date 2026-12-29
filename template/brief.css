@@ -302,6 +302,14 @@ a.src:hover { color: var(--text); }
 
 .todo.done .item-body { opacity: 0.45; }
 .todo.done h3 { text-decoration: line-through; text-decoration-color: var(--faint); }
+.todo.snoozed .item-body > :not(.meta) { opacity: 0.45; }
+
+.snooze { padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--muted); font: 500 12px/1.6 var(--sans); cursor: pointer; }
+.snooze:hover { color: var(--text); border-color: var(--faint); }
+.todo.snoozed .snooze { border-color: var(--accent); color: var(--text); }
+.snooze[hidden] { display: none; }
+.block .not-saved { margin-top: 10px; padding-left: 10px; border-left: 3px solid var(--accent); font-size: 13px; }
+.block .similar { font-size: 14px; }
 
 .all-done {
   margin-top: 18px !important;
@@ -419,7 +427,12 @@ footer p { margin: 6px 0; }
 
 footer .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 14px; }
 
-footer .repeat { color: var(--muted); }
+footer .repeat, footer .marked, footer .marked-done { color: var(--muted); }
+footer .marked-done summary { cursor: pointer; }
+footer .marked .src { margin-right: 6px; }
+.show-again { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+.show-again[hidden] { display: none; }
+.show-again:disabled { text-decoration: none; cursor: default; }
 
 footer .credit, footer .runmeta { font: 11px/1.5 var(--mono); }
 

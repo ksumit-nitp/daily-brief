@@ -61,6 +61,7 @@ mcp__claude_ai_Notion__notion-query-data-sources
 mcp__claude_ai_Notion__notion-query-meeting-notes
 mcp__claude_ai_Notion__notion-get-comments
 mcp__claude_ai_Notion__notion-get-users
+mcp__claude_ai_Notion__notion-get-self
 mcp__claude_ai_Notion__notion-calendar-list-calendars
 mcp__claude_ai_Notion__notion-calendar-list-events
 mcp__plugin_Notion_notion__notion-search
@@ -69,5 +70,6 @@ mcp__plugin_Notion_notion__notion-query-data-sources
 mcp__plugin_Notion_notion__notion-query-meeting-notes
 mcp__plugin_Notion_notion__notion-get-comments
 mcp__plugin_Notion_notion__notion-get-users
+mcp__plugin_Notion_notion__notion-get-self
 mcp__plugin_Notion_notion__notion-calendar-list-calendars
 mcp__plugin_Notion_notion__notion-calendar-list-events

@@ -54,6 +54,7 @@ render() {
   local optional=()
   [ -f "$1/scan.json" ] && optional+=(--scan "$1/scan.json")
   [ "${BRIEF_VIEW:-compact}" = expanded ] && optional+=(--expanded)
+  [ -f "$ROOT/out/.marks-server.json" ] && optional+=(--marks-server "$ROOT/out/.marks-server.json")
   python3 "$ROOT/bin/render.py" "$1/brief.json" "$1" --day "$DAY" ${optional[@]+"${optional[@]}"} >>"$LOG" 2>&1
 }
 
@@ -74,6 +75,8 @@ path = os.path.join(stage, "run.json")
 with open(path, encoding="utf-8") as source:
     run = json.load(source)
 kept = {key: run.get(key) for key in ("duration_ms", "num_turns", "total_cost_usd")}
+used = run.get("modelUsage")
+kept["models"] = {name: use.get("costUSD") for name, use in used.items() if isinstance(use, dict)} if isinstance(used, dict) else {}
 kept["denied_tools"] = sorted({str(d.get("tool_name")) for d in run.get("permission_denials") or []})
 with open(path, "w", encoding="utf-8") as out:
     json.dump(kept, out)
@@ -230,24 +233,42 @@ SINCE_TEXT="$(date -r "$SINCE" '+%Y-%m-%d %H:%M %Z')"
 
 new_stage
 WORK="$STAGE"
+NOT_READ=""
 {
   cat "$ROOT/prompt/brief.md"
+  for role in $(python3 "$ROOT/bin/profiles.py" "$PROFILE" 2>>"$LOG"); do
+    printf '\n\n'
+    cat "$ROOT/prompt/$role.md"
+  done
   printf '\n\n# Profile\n\n'
   cat "$PROFILE"
   printf '\n\n# Run context\n\n'
   printf -- '- Now: %s (%s)\n' "$(date '+%A %Y-%m-%d %H:%M %Z')" "$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
   printf -- '- Scan window starts: %s\n' "$SINCE_TEXT"
-  if [ -n "$PREV_DAY" ]; then printf -- '- Previous brief: %s\n' "$ROOT/out/$PREV_DAY/brief.json"; else printf -- '- Previous brief: none\n'; fi
+  if [ -z "$PREV_DAY" ]; then
+    printf -- '- Previous brief: none\n'
+  elif ! python3 "$ROOT/bin/previous.py" "$ROOT/out/$PREV_DAY/brief.json" "$PREV_DAY" 2>>"$LOG"; then
+    printf -- '- Previous brief: none\n'
+    NOT_READ="$PREV_DAY"
+    log "The brief of $PREV_DAY could not be read, so an older request can be missing."
+  fi
   python3 "$ROOT/bin/unread.py" "$ROOT/out/$PREV_DAY/scan.json" "$PROFILE" "$OLDEST" "$SINCE" 2>>"$LOG" || exit 1
+  python3 "$ROOT/bin/marks.py" context "$ROOT/out" "$DAY" 2>>"$LOG" || log "The Done and Snooze marks could not be read."
 } >"$WORK/prompt.md"
 
-python3 - "$ROOT/prompt/verifier.md" "$VERIFIER_MODEL" >"$WORK/agents.json" <<'PY'
-import json, sys
-prompt = open(sys.argv[1], encoding="utf-8").read()
+python3 - "$ROOT" "$VERIFIER_MODEL" >"$WORK/agents.json" <<'PY' || exit 1
+import json, os, sys
+root, model = sys.argv[1:]
+sys.path.insert(0, os.path.join(root, "bin"))
+import guard
+with open(os.path.join(root, "prompt", "verifier.md"), encoding="utf-8") as source:
+    prompt = source.read()
 print(json.dumps({"todo-verifier": {
-    "description": "Checks one daily-brief to-do candidate against its newest activity and returns KEEP or DROP as JSON.",
+    "description": "Checks one daily-brief to-do candidate against its newest activity and returns KEEP, DROP or UNREAD as JSON.",
     "prompt": prompt,
-    "model": sys.argv[2],
+    "model": model,
+    "tools": ["Bash"] + sorted(guard.allowed_tools() - {"Agent", "StructuredOutput"}),
+    "omitClaudeMd": True,
 }}))
 PY
 
@@ -317,28 +338,40 @@ PY
 }
 
 write_scan() {
-  python3 - "$STAGE" "$SINCE" "$SCAN_END" "${PREV_END:-null}" "$(date +%s)" "$MODEL" "$FALLBACK_MODEL" "$EFFORT" <<'SCAN'
+  python3 - "$STAGE" "$SINCE" "$SCAN_END" "${PREV_END:-null}" "$(date +%s)" "$MODEL" "$FALLBACK_MODEL" "$EFFORT" "$SPENT" "$NOT_READ" <<'SCAN'
 import json, os, sys
-stage, since, until, previous_end, finished, model, fallback, effort = sys.argv[1:]
+stage, since, until, previous_end, finished, model, fallback, effort, spent, not_read = sys.argv[1:]
 with open(os.path.join(stage, "run.json"), encoding="utf-8") as source:
-    used = json.load(source).get("modelUsage") or {}
+    run = json.load(source)
+used = run.get("modelUsage") or {}
+cost = run.get("total_cost_usd")
 wanted = [alias.split("[")[0] for alias in (model, fallback)]
 scan = {"since": int(since), "until": int(until), "previous_end": json.loads(previous_end), "finished": int(finished),
-        "model": next((name for alias in wanted for name in used if alias in name), model), "effort": effort}
+        "model": next((name for alias in wanted for name in used if alias in name), model), "effort": effort,
+        "cost_usd": round(float(spent) + (cost if isinstance(cost, (int, float)) else 0), 4), "not_read": not_read}
 with open(os.path.join(stage, "scan.json"), "w", encoding="utf-8") as out:
     json.dump(scan, out)
 SCAN
   [ "$?" = 0 ] && python3 "$ROOT/bin/unread.py" "$ROOT/out/$PREV_DAY/scan.json" "$PROFILE" "$OLDEST" "$SINCE" "$STAGE"
 }
 
+apply_marks() {
+  python3 "$ROOT/bin/marks.py" apply "$STAGE" "$ROOT/out" "$DAY" 2>>"$LOG" ||
+    log "The Done and Snooze marks could not be used. The page says so."
+}
+
 cd "$ROOT" || exit 1
 ok=0
+SPENT=0
 for attempt in $(seq 1 "$ATTEMPTS"); do
   log "Attempt $attempt: model=$MODEL effort=$EFFORT window from $SINCE_TEXT"
   new_stage && cp "$WORK/prompt.md" "$WORK/agents.json" "$WORK/settings.json" "$STAGE" || exit 1
   # macOS has no timeout(1); perl's alarm kills claude if it runs too long.
   # Bash keeps Claude's shell off ~/.zshrc: a .zshrc that reads ~/Documents makes macOS ask for Documents access.
-  SHELL=/bin/bash perl -e 'alarm shift; exec @ARGV or die "exec failed: $!"' "$((TIMEOUT_MIN * 60))" \
+  # A cache of one hour costs more to write, and no step waits that long. A compaction in the middle of a run loses evidence.
+  # If the checks run in the background, Claude Code makes the agent hand in the brief before they are back.
+  SHELL=/bin/bash CLAUDE_CODE_PROMPT_CACHE_TTL=5m CLAUDE_CODE_AUTO_COMPACT_WINDOW=800000 CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 \
+    perl -e 'alarm shift; exec @ARGV or die "exec failed: $!"' "$((TIMEOUT_MIN * 60))" \
     claude -p \
       --model "$MODEL" --fallback-model "$FALLBACK_MODEL" --effort "$EFFORT" \
       --permission-mode auto \
@@ -358,6 +391,7 @@ for attempt in $(seq 1 "$ATTEMPTS"); do
     break
   fi
   log "Attempt $attempt failed (exit $status)."
+  total="$(python3 "$ROOT/bin/costs.py" --add "$SPENT" "$STAGE/run.json" 2>>"$LOG")" && SPENT="$total"
   keep_failed
   [ "$attempt" -lt "$ATTEMPTS" ] && sleep 120
 done
@@ -368,7 +402,7 @@ if [ "$ok" != 1 ]; then
   exit 1
 fi
 
-if ! write_scan 2>>"$LOG" || ! render "$STAGE"; then
+if ! write_scan 2>>"$LOG" || ! apply_marks || ! render "$STAGE"; then
   keep_failed
   log "Render failed. To try again with no agent run: daily-brief render. See $LOG"
   notify "The brief could not be rendered. See out/$DAY/run.log"
