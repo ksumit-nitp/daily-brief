@@ -2,7 +2,10 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import unittest
+from pathlib import Path
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "bin"))
@@ -61,6 +64,40 @@ REFUSED = [
 ]
 
 
+KNOWN_SERVER = [
+    "gh pr view 3 -R github.com/example/web-app",
+    "gh pr view https://github.example.org/example/web-app/pull/3 --json title",
+    "gh pr list --repo=github.example.org/example/web-app",
+    "gh pr list -Rexample/shop",
+    "gh repo view https://github.com/example/web-app",
+    "gh pr list -R example/web-app --jq '.[] | select(.url | startswith(\"https://github.com/example/\"))'",
+    "gh search prs https://example.com/a/b",
+]
+
+OTHER_SERVER = [
+    "gh pr view https://text-of-a-message.example.com/a/b/pull/1 --json title",
+    "gh issue view https://github.com.example.com/a/b/issues/1",
+    "gh pr view https://github.com@example.com/a/b/pull/1",
+    "gh pr view https://github.com:443@example.com/a/b/pull/1",
+    "gh pr view 'https://github.com)@example.com/a/b/pull/1'",
+    "gh pr view 'https://github.com @example.com/a/b/pull/1'",
+    "gh repo view 'https://github.com'\"'\"'.example.com/a/b'",
+    "gh pr view 3 -q -R https://example.com/a/b",
+    "gh pr list -R example.com/a/b",
+    "gh pr list -Rexample.com/a/b",
+    "gh pr list -R=example.com/a/b",
+    "gh pr list -dRexample.com/a/b",
+    "gh pr list -dR example.com/a/b",
+    "gh pr list -RxRgithub.com/a/b",
+    "gh pr list -R git@example.com:a/b.git",
+    "gh pr list -R ssh://git@example.com/a/b",
+    "gh run list --repo example.com/a/b",
+    "gh release list --repo=example.com/a/b",
+    "gh repo view example.com/a/b",
+    "gh repo view git@example.com:a/b.git",
+]
+
+
 def refusal(tool, **given):
     try:
         guard.check({"tool_name": tool, "tool_input": given})
@@ -84,6 +121,19 @@ class GuardTest(unittest.TestCase):
         for command in ("date; date", "gh pr view 3 | head", "date -j", "gh api graphql"):
             with self.subTest(command):
                 self.assertTrue(refusal("Bash", command=command))
+
+    def test_gh_contacts_only_github_and_servers_where_it_is_signed_in(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ, GH_CONFIG_DIR=folder):
+            Path(folder, "hosts.yml").write_text("github.com:\n    user: asha\ngithub.example.org:\n    user: asha\n", encoding="utf-8")
+            for command in KNOWN_SERVER:
+                with self.subTest(command):
+                    self.assertEqual(refusal("Bash", command=command), "")
+            for command in OTHER_SERVER:
+                with self.subTest(command):
+                    self.assertIn("only github.com", refusal("Bash", command=command))
+            Path(folder, "hosts.yml").unlink()
+            self.assertEqual(refusal("Bash", command=KNOWN_SERVER[0]), "")
+            self.assertTrue(refusal("Bash", command=KNOWN_SERVER[1]))
 
     def test_shell_requires_sandboxing(self):
         self.assertTrue(refusal("Bash", command="date +%F", dangerouslyDisableSandbox=True))

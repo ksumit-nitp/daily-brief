@@ -217,9 +217,9 @@ made-up data. They cost money, and those with a made-up `gh` need `jq`.
   sending a message.
 - A hook, `bin/guard.py`, sees each tool call before it runs, also the calls of the second agent. It
   refuses each tool that is not in `config/allow-tools.txt`, so a new connector is blocked until you add its
-  read tools. Bash accepts one read-only `gh` or `date` command at a time. Before gathering data,
-  the runner checks that Claude Code loads the local hooks. If the hook
-  does not work, there is no run.
+  read tools. Bash accepts one read-only `gh` or `date` command at a time. `gh` may contact only github.com and
+  the servers where you are signed in. Before gathering data, the runner checks that Claude Code loads the local
+  hooks. If the hook does not work, there is no run.
 - To allow more read tools, for example from a company plugin, put their exact names in
   `config/allow-tools.local.txt`. That file is not in git.
 - The guard limits which tools the agent can call. It does not limit what your connectors can do: they keep
