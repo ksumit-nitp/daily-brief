@@ -101,7 +101,7 @@
     "github_only_reviews": { "type": "integer", "minimum": 0, "description": "PRs that ask for the user's review only on GitHub. They are not actions." },
     "gaps": {
       "type": "array",
-      "description": "Sources that failed, are not connected or were read only in part: the name, a colon and what is missing.",
+      "description": "Sources that failed, are not connected or could be read only in part: the name, a colon and what is missing, with its days.",
       "items": { "type": "string", "pattern": "^[A-Z][^:]{1,99}: .+" }
     },
     "closed": {
@@ -119,7 +119,7 @@
     },
     "caught_up": {
       "type": "array",
-      "description": "The sources with a Not read yet line in the run context that this brief read completely, from the time in that line to now.",
+      "description": "The sources with a Not read yet line in the run context of which no part is open any more, after what this brief read.",
       "items": { "type": "string" }
     }
   },

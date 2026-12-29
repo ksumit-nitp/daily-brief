@@ -1,7 +1,7 @@
 """Keep the time from which each source must still be read, until a brief confirms that it read all of it.
 
 Usage: unread.py PREVIOUS_SCAN_JSON PROFILE OLDEST SINCE          print the run context lines for the next brief
-       unread.py PREVIOUS_SCAN_JSON PROFILE OLDEST SINCE STAGE    add `unread` and `lost` to scan.json in STAGE
+       unread.py PREVIOUS_SCAN_JSON PROFILE OLDEST SINCE STAGE    add `unread`, `missing` and `lost` to scan.json in STAGE
 """
 import json
 import re
@@ -58,6 +58,20 @@ def still_unread(brief, since, starts, tools):
     return result
 
 
+def day_of(epoch):
+    return time.strftime("%Y-%m-%d", time.localtime(epoch))
+
+
+def missing(brief, previous, starts, sources, day):
+    """{source: the day and the words of each brief that could not read a part of it}. A source that is not here is unread as a whole."""
+    before, said = previous.get("missing") or {}, {}
+    for gap in brief.get("gaps") or []:
+        if name_of(gap):
+            said.setdefault(name_of(gap).lower(), []).append("{}: {}".format(day, " ".join(str(gap).split(":", 1)[1].split())))
+    return {name: list(dict.fromkeys(before.get(name, []) + said[name.lower()]))
+            for name in sources if name.lower() in said and (name in before or name not in starts)}
+
+
 def main():
     scan_file, profile_file, oldest, since = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
     profile = Path(profile_file).read_text(encoding="utf-8")
@@ -66,7 +80,9 @@ def main():
     read_from = {name: min(max(start, oldest), since) for name, start in starts.items()}
     if len(sys.argv) == 5:
         for name, start in read_from.items():
-            print("- Not read yet: {}, from {}".format(name, time.strftime("%Y-%m-%d %H:%M %Z", time.localtime(start))))
+            words = [words for words in (previous.get("missing") or {}).get(name, []) if words >= day_of(oldest)]
+            print("- Not read yet: {}, from {}{}".format(name, time.strftime("%Y-%m-%d %H:%M %Z", time.localtime(start)),
+                                                       ". Missing: " + json.dumps(words, ensure_ascii=False) if words else ""))
         return
     stage = Path(sys.argv[5])
     brief = json.loads((stage / "brief.json").read_text(encoding="utf-8"))
@@ -74,6 +90,7 @@ def main():
     scan["tools"] = tools_of(profile)
     scan["notes"] = bool(profiles.profile_field(profile, "Meeting notes"))
     scan["unread"] = still_unread(brief, since, starts, scan["tools"])
+    scan["missing"] = missing(brief, previous, starts, scan["unread"], day_of(scan["until"]))
     scan["lost"] = {name: [start, read_from[name]] for name, start in starts.items()
                     if start < read_from[name] and name not in scan["unread"]}
     scan["dropped"] = {name: start for name, start in (previous.get("unread") or {}).items() if name not in starts}

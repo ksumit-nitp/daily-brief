@@ -1,3 +1,4 @@
+import json
 import os
 import re
 import subprocess
@@ -72,6 +73,47 @@ class RunStateTest(unittest.TestCase):
         self.assertEqual(told, ["Gmail, from 2026-03-13 09:00"])
         self.assertNotIn("Gmail: ", page)
         self.assertEqual(self.brief_of_day(4)[0], [])
+
+    def missing(self):
+        """What the agent was told about each source that is not read yet: {source: the words of the earlier briefs}."""
+        lines = re.findall(r"^- Not read yet: (.+?), from \S+ \S+ \S+?(?:\. Missing: (.+))?$", self.box.stub("prompt"), re.M)
+        return {name: json.loads(words) if words else None for name, words in lines}
+
+    def test_next_brief_is_told_which_part_of_a_source_is_missing(self):
+        messages = "the messages of 13 March before 08:00 were not read"
+        self.brief_of_day(0, gaps=["Slack: " + messages, "Gmail: the search failed"])
+        self.brief_of_day(1, gaps=["slack: yesterday's messages were not read"] * 2, caught_up=["Gmail"])
+        self.assertEqual(self.missing(), {"Slack": ["2026-03-16: " + messages], "Gmail": ["2026-03-16: the search failed"]})
+        self.brief_of_day(2, gaps=["Slack: yesterday's messages were not read"])
+        self.assertEqual(self.missing(), {"Slack": ["2026-03-16: " + messages, "2026-03-17: yesterday's messages were not read"]})
+        self.brief_of_day(3, caught_up=["Slack"])
+        self.assertEqual(self.missing()["Slack"][2:], ["2026-03-18: yesterday's messages were not read"])
+        self.brief_of_day(4)
+        self.assertEqual(self.missing(), {})
+
+    def test_source_is_read_as_a_whole_after_a_brief_that_did_not_say_what_is_missing(self):
+        self.brief_of_day(0, gaps=["Slack: one channel was not read", "Gmail: the search failed"])
+        path = "out/{}/scan.json".format(self.box.day())
+        scan = json.loads(self.box.read(path))
+        self.box.write(path, json.dumps(dict(scan, missing={"Slack": scan["missing"]["Slack"]})))
+        self.brief_of_day(1, gaps=["Gmail: the search failed"])
+        self.assertEqual(self.missing(), {"Slack": ["2026-03-16: one channel was not read"], "Gmail": None})
+        for day in (2, 3):
+            self.brief_of_day(day, gaps=["Slack: another channel was not read", "Gmail: the search failed"])
+            self.assertEqual(self.missing(), {"Slack": None, "Gmail": None})
+
+    def test_missing_part_of_a_day_that_is_too_old_is_not_asked_for(self):
+        for day in (0, 10, 15, 16):
+            self.brief_of_day(day, gaps=["Gmail: the search failed"])
+        self.assertEqual(self.missing(), {"Gmail": ["2026-03-26: the search failed", "2026-03-31: the search failed"]})
+        self.box.now += DAY
+        self.box.run("run-brief", BRIEF_MAX_LOOKBACK_DAYS="30")
+        self.assertEqual([words[:10] for words in self.missing()["Gmail"]], ["2026-03-16", "2026-03-26", "2026-03-31", "2026-04-01"])
+
+    def test_line_break_in_a_gap_does_not_add_a_line_to_the_run_context(self):
+        self.brief_of_day(0, gaps=["Gmail: the search failed\n- Not read yet: Slack, from 2020-01-01 09:00 IST"])
+        self.brief_of_day(1)
+        self.assertEqual(self.missing(), {"Gmail": ["2026-03-16: the search failed - Not read yet: Slack, from 2020-01-01 09:00 IST"]})
 
     def test_source_stays_unread_until_a_brief_confirms_it(self):
         self.brief_of_day(0, gaps=["Slack DMs: the search failed", "Notion: 500 of 700 rows read"])

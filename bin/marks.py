@@ -339,8 +339,14 @@ def apply(stage, out, day, failed=False):
     known = dict(before, **{task: before.get(task, []) + [mark["item"]] for task, mark in wanted.items()})
     lost = {task: [old for old in versions if all(is_other_task(item, old) for item in rows if tasks.task_id(item) == task)]
             for task, versions in known.items() if task not in named}
+
+    def where_now(versions):
+        """The item of this page that has each PR, ticket and transcript time of a task that is gone."""
+        refs = set().union(*map(tasks.refs, versions))
+        return next((item["title"] for item in rows if refs and refs <= tasks.refs(item)), None)
+
     scan["marks"]["gone"] = [
-        {"task": task, "title": " / ".join(dict.fromkeys(item["title"] for item in versions)), "item": versions[-1]}
+        {"task": task, "title": " / ".join(dict.fromkeys(item["title"] for item in versions)), "item": versions[-1], "now_in": where_now(versions)}
         for task, versions in lost.items() if versions and not has_new_id(task, versions)]
     (stage / "brief.json").write_text(json.dumps(brief, indent=2, ensure_ascii=False), encoding="utf-8")
     (stage / "scan.json").write_text(json.dumps(scan), encoding="utf-8")

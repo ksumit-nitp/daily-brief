@@ -37,6 +37,10 @@ class RunFilesTest(unittest.TestCase):
         self.assertIn("CLAUDE_CODE_PROMPT_CACHE_TTL=5m", self.box.stub("env"))
         self.assertIn("CLAUDE_CODE_AUTO_COMPACT_WINDOW=800000", self.box.stub("env"))
 
+    def test_agent_waits_for_the_checks_before_it_hands_in_the_brief(self):
+        self.box.run("run-brief", CLAUDE_HOOK='env | grep ^CLAUDE_CODE_ >"$STUB_DIR/env"')
+        self.assertIn("CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1", self.box.stub("env"))
+
     def test_refusals_are_in_the_run_log(self):
         call = """settings="$(grep -A1 -x -e --settings "$STUB_DIR/args" | tail -1)"
             guard="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["hooks"]["PreToolUse"][0]["hooks"][0]["command"])' "$settings")"

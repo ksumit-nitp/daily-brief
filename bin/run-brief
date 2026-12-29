@@ -369,7 +369,8 @@ for attempt in $(seq 1 "$ATTEMPTS"); do
   # macOS has no timeout(1); perl's alarm kills claude if it runs too long.
   # Bash keeps Claude's shell off ~/.zshrc: a .zshrc that reads ~/Documents makes macOS ask for Documents access.
   # A cache of one hour costs more to write, and no step waits that long. A compaction in the middle of a run loses evidence.
-  SHELL=/bin/bash CLAUDE_CODE_PROMPT_CACHE_TTL=5m CLAUDE_CODE_AUTO_COMPACT_WINDOW=800000 \
+  # If the checks run in the background, Claude Code makes the agent hand in the brief before they are back.
+  SHELL=/bin/bash CLAUDE_CODE_PROMPT_CACHE_TTL=5m CLAUDE_CODE_AUTO_COMPACT_WINDOW=800000 CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 \
     perl -e 'alarm shift; exec @ARGV or die "exec failed: $!"' "$((TIMEOUT_MIN * 60))" \
     claude -p \
       --model "$MODEL" --fallback-model "$FALLBACK_MODEL" --effort "$EFFORT" \

@@ -56,7 +56,7 @@ class Sandbox:
         self.base = tempfile.mkdtemp(prefix="daily-brief-test-")
         self.root = os.path.join(self.base, "repo")
         self.stubs = os.path.join(self.base, "stubs")
-        shutil.copytree(REPO, self.root, ignore=shutil.ignore_patterns(".git", "out", "cache", "profile.md*", "local.env"))
+        shutil.copytree(REPO, self.root, ignore=shutil.ignore_patterns(".git", "__pycache__", "out", "cache", "profile.md*", "local.env"))
         self.write("config/profile.md", "# Profile\n\n## Me\n\n- Name: Asha Rao\n- Role: Engineer\n")
         with open(os.path.join(self.root, "paintings", "catalog.json"), encoding="utf-8") as source:
             for painting in json.load(source)["paintings"]:

@@ -429,6 +429,7 @@ footer .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 14px; }
 
 footer .repeat, footer .marked, footer .marked-done { color: var(--muted); }
 footer .marked-done summary { cursor: pointer; }
+footer .marked .src { margin-right: 6px; }
 .show-again { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
 .show-again[hidden] { display: none; }
 .show-again:disabled { text-decoration: none; cursor: default; }

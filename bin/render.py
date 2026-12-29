@@ -592,10 +592,13 @@ def mark_lines(marks, day):
     if done:
         lines.append('<details class="marked-done"><summary>Not shown, because you marked them as done: {}</summary>{}</details>'.format(
             len(done), "".join(line(done_on(mark), mark) for mark in done)))
-    gone = marks.get("gone") or []
-    if gone:
-        lines.append('<details class="marked-done"><summary>On your last page, but not on this one: {}</summary>{}</details>'.format(
-            len(gone), "".join(named(esc(mark["title"]) + " " + source_chip(mark["item"]), mark) for mark in gone)))
+    missing, joined = [], []
+    for mark in marks.get("gone") or []:
+        see = " See: {}.".format(esc(mark["now_in"])) if mark.get("now_in") else ""
+        (joined if see else missing).append(named(esc(mark["title"]) + " " + source_chip(mark["item"]) + see, mark))
+    for text, group in (("On your last page, but not on this one", missing), ("On your last page. Another item here has the same PR, ticket or meeting note", joined)):
+        if group:
+            lines.append('<details class="marked-done"><summary>{}: {}</summary>{}</details>'.format(text, len(group), "".join(group)))
     return lines
 
 
@@ -619,7 +622,6 @@ def render_footer(brief, painting, scan, repeats, out_dir, day):
         lines.append('<p class="credit">Painting: {title}, {artist}, {date}. {medium}. Art Institute of Chicago, '
                      'public domain.</p>'.format(title=esc(painting["title"]), artist=esc(painting["artist"]),
                                                  date=esc(painting["date"]), medium=esc(painting["medium"])))
-    # duration_ms of the run leaves out the time that sub-agents work in the background.
     if scan.get("finished"):
         model = " with {}".format(model_name(scan["model"])) if scan.get("model") else ""
         effort = ", {} effort,".format(scan["effort"]) if model and scan.get("effort") else ""

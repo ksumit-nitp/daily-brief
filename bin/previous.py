@@ -24,7 +24,6 @@ def main():
     brief = json.loads(Path(path).read_text(encoding="utf-8"))
     lines = ["- Previous brief of {} (one JSON object for each item, in the order of that page):".format(day)]
     lines += ["  " + json.dumps(item, ensure_ascii=False) for item in items(brief)]
-    lines += ["- The previous brief did not read: {}".format(" ".join(gap.split())) for gap in brief.get("gaps") or []]
     print("\n".join(lines))
 
 

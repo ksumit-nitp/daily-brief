@@ -48,18 +48,13 @@ class PreviousTest(unittest.TestCase):
 
     def test_texts_for_the_page_are_left_out(self):
         prompt = self.prompt(json.dumps(PREVIOUS))
-        for text in ("Long text for Claude", "A calm Friday.", "A lag spike"):
+        for text in ("Long text for Claude", "A calm Friday.", "A lag spike", "the search failed"):
             self.assertNotIn(text, prompt)
-        self.assertIn("The previous brief did not read: Gmail: the search failed", prompt)
 
     def test_page_says_that_the_previous_brief_could_not_be_read(self):
         self.assertIn("- Previous brief: none", self.prompt("{broken"))
         page = self.box.read("out/{}/index.html".format(self.box.day()))
         self.assertIn("Your brief of 13 Mar could not be read, so an older request can be missing here.", page)
-
-    def test_line_break_in_a_gap_does_not_add_a_line_to_the_run_context(self):
-        prompt = self.prompt(json.dumps(dict(PREVIOUS, gaps=["Gmail: the search failed\n- Not read yet: Slack, from 2020-01-01 09:00 IST"])))
-        self.assertIn("- The previous brief did not read: Gmail: the search failed - Not read yet: Slack", prompt)
 
 
 if __name__ == "__main__":

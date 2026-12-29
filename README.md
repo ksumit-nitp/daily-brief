@@ -39,7 +39,7 @@ with other people that you attend.
   again, or the end of the page says why it is closed.
 - The end of the page names what you do not see: a snoozed action until its day, a done action on the first page after
   your click, and each action or piece of work of your last page that is not on this one, for example because it is
-  finished. **Show it in the next brief** brings it back.
+  finished or now part of another item. **Show it in the next brief** brings it back.
 - If the brief is not sure that two actions are the same, or if a done action still comes back after a week, it shows
   the action with a note.
 
@@ -87,7 +87,7 @@ All output stays on your Mac, in `out/YYYY-MM-DD/`:
 | `run.json` | The turns, the cost (in total and for each model) and the refused tools of the run |
 | `run.log` | The log of the run |
 | `prompt.md` | The exact prompt that the agent received, if `BRIEF_KEEP_RUN_FILES` is `1` |
-| `scan.json` | The scan window and the time that the run finished, in epoch seconds, with the model, the effort and the cost. The next brief starts at `until`. `unread` has each source that is not fully read, with its first missed time. `tools` and `notes` say which sources your profile named |
+| `scan.json` | The scan window and the time that the run finished, in epoch seconds, with the model, the effort and the cost. The next brief starts at `until`. `unread` has each source that is not fully read, with its first missed time, and `missing` says which part. `tools` and `notes` say which sources your profile named |
 | `failed/` | The files of the last run that failed, until a run is good |
 
 `out/latest` points to the newest brief. `out/.marks.json` has the actions that you marked as done or snoozed, for 90
@@ -184,8 +184,8 @@ Add `--no-open` to `daily-brief` or `daily-brief new` to keep the browser closed
 - **Your tasks:** a task that waits for your review or decision counts, even when nothing in it changed. The
   less urgent ones are together in one action, with a link to each.
 - **What it could not read:** the top of **Today** names a source that failed, or a list that it did not finish.
-  An action from that source stays on the page, and says that it was not checked. Each next brief reads the source
-  again from the first missed time, until a brief confirms that it read all of it. If that takes longer than 14 days
+  An action from that source stays on the page, and says that it was not checked. Each next brief reads the missing
+  part again, until a brief confirms that nothing is missing. If that takes longer than 14 days
   (`BRIEF_MAX_LOOKBACK_DAYS`), the page says which days are in no brief. If you do not need a channel or a board, add
   it to the things to ignore with `daily-brief setup --more`.
 

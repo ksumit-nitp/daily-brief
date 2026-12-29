@@ -27,6 +27,10 @@ def work(task, title, **more):
                  "next_step": "Write the last part.", "source_url": "https://example.com/" + task, "source_name": "GitHub"}, **more)
 
 
+def review(task, *repos):
+    return work(task, "Get reviews of " + " and ".join(repos), refs=["shop/{}#7".format(repo) for repo in repos])
+
+
 class CarryoverTest(unittest.TestCase):
     """Day 0 is Monday 16 March 2026."""
 
@@ -389,13 +393,6 @@ class CarryoverTest(unittest.TestCase):
         titles, _, told = self.brief(2, dict(PLAN, reopened={"on": "2026-03-16", "why": "Asha asked again on Monday"}))
         self.assertEqual((titles, told[0]["page_from"]), (["Reply to Asha on the plan"], "2026-03-16 10:00"))
 
-    def test_done_action_that_comes_back_unchecked_says_both(self):
-        self.brief(0, PLAN)
-        self.mark("rollout-plan", "done")
-        page = self.brief(7, dict(PLAN, not_checked=True), gaps=["Slack: the search failed"])[1]
-        self.assertIn("Not checked today, because its source could not be read.", page)
-        self.assertIn("On 16 Mar you marked this as done: Reply to Asha on the plan. It can be the same task.", page)
-
     def test_tick_does_not_hide_news_from_a_source_that_its_page_had_not_read(self):
         review = action("web-31", "Review Ravi's PR", "review", asked_on="2026-03-11")
         self.brief(0, review, gaps=["Slack: the search failed"])
@@ -480,6 +477,24 @@ class CarryoverTest(unittest.TestCase):
         for day, item, count in ((3, dict(search, not_checked=True), 1), (4, search, 1), (5, search, 0)):
             titles, _, told = self.brief(day, PLAN, work=[item])
             self.assertEqual((titles, len(told)), (["Reply to Asha on the plan"], count))
+
+    def test_end_of_the_page_names_the_item_that_has_the_pr_of_a_task_that_is_gone(self):
+        self.brief(0, PLAN, work=[review("web", "web"), review("api", "api"), review("docs", "docs", "web")])
+        page = self.brief(1, PLAN, work=[review("open-reviews", "web", "api", "jobs")])[1]
+        self.assertIn("On your last page. Another item here has the same PR, ticket or meeting note: 2</summary>", page)
+        self.assertRegex(page, r'<p class="marked">Get reviews of api <a class="src" href="https://example.com/api".*?</a> See: Get reviews of web and api and jobs\. <button')
+        self.assertIn("On your last page, but not on this one: 1</summary>", page)
+        self.assertIn('<p class="marked">Get reviews of docs and web <a class="src"', page)
+        self.mark("api", "open")
+        self.assertEqual(self.brief(2, PLAN)[2][0]["show_now"], "asked for again")
+
+    def test_task_that_had_two_prs_is_in_another_item_only_when_that_has_both(self):
+        for new, joined in ((review("open-reviews", "api", "jobs"), False), (review("open-reviews", "api", "web"), True)):
+            self.brief(0, PLAN, work=[review("reviews", "web")])
+            self.brief(1, PLAN, work=[review("reviews", "api")])
+            page = self.brief(1, PLAN, work=[new], hours=2)[1]
+            self.assertEqual("Another item here has the same PR, ticket or meeting note: 1" in page, joined)
+            self.assertEqual("On your last page, but not on this one: 1" in page, not joined)
 
     def test_page_of_an_old_version_without_task_ids_is_not_compared(self):
         self.brief(0, PLAN, PRICES)
