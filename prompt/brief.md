@@ -318,7 +318,7 @@ user owns that is under way: their open PRs, their assigned tasks, docs they are
 planning, fixes that nobody waits for. The page makes one group from all items with the same `label`, so
 write the project name in the same way each time. Use at most eight labels. Start from the profile's `Top
 projects`: a small one is one label. Split a large one by feature or service, with the name that the user's
-tickets or repos use ("Group page removal", "billing-service"): a feature with two or more items is a label,
+tickets or repos use ("Guest checkout", "billing-service"): a feature with two or more items is a label,
 and all the single items go together under one label ("Other clean-up"). Never use a vague name such as
 "Backend work". When approved PRs of one project have the same next step, put them in one item and name each
 repo and PR number.
